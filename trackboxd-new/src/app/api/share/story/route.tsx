@@ -227,7 +227,7 @@ export async function GET(req: NextRequest) {
           { name: 'Lora', data: fontBold, weight: 700, style: 'normal' },
         ],
         headers: {
-          'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+          'Cache-Control': 'private, no-store',
         },
       }
     )

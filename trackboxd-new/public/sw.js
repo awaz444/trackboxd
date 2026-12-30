@@ -1,6 +1,5 @@
-const CACHE_NAME = 'trackboxd-cache-v2';
+const CACHE_NAME = 'trackboxd-cache-v3';
 const OFFLINE_URLS = [
-  '/',
   '/manifest.json',
   '/trackboxd-logo.png',
   '/favicon.png'
@@ -42,23 +41,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network First strategy for HTML navigation (to ensure latest version)
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          // Clone and cache the updated index.html
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(() => {
-          // If offline, fall back to cached index.html
-          return caches.match(request);
-        })
-    );
-    return;
-  }
+  // Never persist HTML or server component payloads across accounts.
+  if (request.mode === 'navigate' || url.origin !== location.origin ||
+      !['image','font','style'].includes(request.destination)) return;
 
   // Stale-While-Revalidate for other assets (images, styles, etc.)
   event.respondWith(
