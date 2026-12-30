@@ -6,7 +6,7 @@ declare result jsonb;
 begin
  if v is null then raise exception 'Sign in required'; end if;
  if q->>'op'='read' then
- insert into receipts select v,t,now() from jsonb_array_elements_text(q->'ids') t
+ insert into receipts select v,t,clock_timestamp() from jsonb_array_elements_text(q->'ids') t
  on conflict(actor,token) do update set seen=excluded.seen;
  return 'true';
  end if;

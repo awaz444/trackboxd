@@ -4,7 +4,7 @@ import {AccountMenu} from "@/components/social/Discussion"
 import React from "react";
 import { notFound } from "next/navigation";
 import { getServerUser } from "@/lib/supabase/get-server-user";
-import { createClient } from "@/lib/supabase/server";
+import { createReader as createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import Footer from "@/components/Footer";
 import ProfileHeader from "@/components/profile/ProfileHeader";

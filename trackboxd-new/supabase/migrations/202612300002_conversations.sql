@@ -95,6 +95,9 @@ declare
  cid uuid:=(q->>'comment')::uuid; msg text:=btrim(q->>'text');
  e entries; c comments; result jsonb; target_key text; enable boolean:=coalesce((q->>'enabled')::boolean,true);
 begin
+ if op='blockedList' and v is not null then
+ return (select coalesce(jsonb_agg(jsonb_build_object('id',u.id,'name',u.name)),'[]') from blocks b join public.users u on u.id=b.other where b.actor=v);
+ end if;
  if op='access' then return to_jsonb(visible(v,other_id)); end if;
  if op='thread' then
   select * into e from readable(v) where key=k;
@@ -140,7 +143,7 @@ begin
   return 'true';
  end if;
  select * into e from readable(v) where key=k;
- if not found or nullif(btrim(e.text),'') is null then raise exception 'Post unavailable'; end if;
+ if not found or (op<>'likePost' and nullif(btrim(e.text),'') is null) then raise exception 'Post unavailable'; end if;
  if cid is not null then
   select * into c from comments where post=k and id=cid and body is not null and not hidden and not blocked(v,author) for update;
   if not found then raise exception 'Comment unavailable'; end if;
@@ -157,9 +160,10 @@ begin
   if enable then insert into reactions(actor,comment_id) values(v,cid) on conflict do nothing;
   else delete from reactions where actor=v and comment_id=cid; end if;
  elsif op='likePost' then
+  perform pg_advisory_xact_lock(hashtextextended(k,1));
   if enable then
-   insert into public.likes(user_id,target_type,target_id) select v,'review',id from public.reviews where e.kind='review' and id::text=e.id on conflict do nothing;
-   insert into public.likes(user_id,target_type,target_id) select v,'annotation',id from public.annotations where e.kind='annotation' and id::text=e.id on conflict do nothing;
+   insert into public.likes(user_id,target_type,target_id) select v,'review',(jsonb_populate_record(null::public.likes,jsonb_build_object('target_id',id))).target_id from public.reviews where e.kind='review' and id::text=e.id on conflict do nothing;
+   insert into public.likes(user_id,target_type,target_id) select v,'annotation',(jsonb_populate_record(null::public.likes,jsonb_build_object('target_id',id))).target_id from public.annotations where e.kind='annotation' and id::text=e.id on conflict do nothing;
   else delete from public.likes where user_id=v and target_type::text=e.kind and target_id::text=e.id; end if;
   if e.kind='review' then
    update public.reviews set like_count=(select count(*) from public.likes where target_type='review' and target_id::text=e.id) where id::text=e.id;

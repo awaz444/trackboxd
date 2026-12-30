@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ProfileHeader from "@/components/profile/ProfileHeader";
-import Favourites from "@/components/profile/Favourites";
+import Favourites,{BlockedAccounts} from "@/components/profile/Favourites";
 import FollowingSection from "@/components/profile/FollowingSection";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -572,7 +572,7 @@ export default function EditProfilePage({ params }: ProfilePageProps) {
                 </div>
 
                 {/* Favorite Tracks - Read Only */}
-                <Favourites profile={user.id} own />
+                <Favourites profile={user.id} own /><BlockedAccounts/>
 
                 {/* Following Section - Read Only */}
                 <FollowingSection

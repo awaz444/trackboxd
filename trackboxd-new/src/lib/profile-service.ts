@@ -1,5 +1,5 @@
 import {socialQuery} from "./social-server"
-import { createClient } from "@/lib/supabase/server";
+import { createReader as createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 
 // Define types for recent activity
@@ -582,6 +582,7 @@ export async function getProfileContentPage(
       items.push({
         id: r.id,
         type: kind,
+        created_at:r.created_at,
         track: { id: track.id, title: track.name, artist: track.artist, cover_url: track.cover_url, type: track.type },
         timestamp:
           kind === "review"

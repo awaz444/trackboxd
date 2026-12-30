@@ -122,180 +122,6 @@ const SongDetailClient = ({
             .catch(console.error);
     }, [params.song_id]);
 
-    const [reviewLikes, setReviewLikes] = useState<Record<string, boolean>>({});
-    const [reviewLikeCounts, setReviewLikeCounts] = useState<
-        Record<string, number>
-    >({});
-    const [reviewLoading, setReviewLoading] = useState<Record<string, boolean>>(
-        {}
-    );
-
-    // State for annotation likes
-    const [annotationLikes, setAnnotationLikes] = useState<
-        Record<string, boolean>
-    >({});
-    const [annotationLikeCounts, setAnnotationLikeCounts] = useState<
-        Record<string, number>
-    >({});
-    const [annotationLoading, setAnnotationLoading] = useState<
-        Record<string, boolean>
-    >({});
-
-    // Fetch like status for reviews
-    useEffect(() => {
-        if (!user || reviews.length === 0) return;
-
-        const fetchReviewLikes = async () => {
-            const newLikes: Record<string, boolean> = {};
-            const newCounts: Record<string, number> = {};
-
-            for (const review of reviews) {
-                try {
-                    const res = await fetch(
-                        `/api/likes/review?userId=${user.id}&reviewId=${review.id}`
-                    );
-                    if (res.ok) {
-                        const data = await res.json();
-                        newLikes[review.id] = data.isLiked;
-                        newCounts[review.id] = review.like_count;
-                    }
-                } catch (error) {
-                    console.error("Failed to fetch review like status", error);
-                    newLikes[review.id] = false;
-                    newCounts[review.id] = review.like_count;
-                }
-            }
-
-            setReviewLikes(newLikes);
-            setReviewLikeCounts(newCounts);
-        };
-
-        fetchReviewLikes();
-    }, [user, reviews]);
-
-    // Fetch like status for annotations
-    useEffect(() => {
-        if (!user || annotations.length === 0) return;
-
-        const fetchAnnotationLikes = async () => {
-            const newLikes: Record<string, boolean> = {};
-            const newCounts: Record<string, number> = {};
-
-            for (const annotation of annotations) {
-                try {
-                    const res = await fetch(
-                        `/api/likes/annotation?userId=${user.id}&annotationId=${annotation.id}`
-                    );
-                    if (res.ok) {
-                        const data = await res.json();
-                        newLikes[annotation.id] = data.isLiked;
-                        newCounts[annotation.id] = annotation.like_count;
-                    }
-                } catch (error) {
-                    console.error(
-                        "Failed to fetch annotation like status",
-                        error
-                    );
-                    newLikes[annotation.id] = false;
-                    newCounts[annotation.id] = annotation.like_count;
-                }
-            }
-
-            setAnnotationLikes(newLikes);
-            setAnnotationLikeCounts(newCounts);
-        };
-
-        fetchAnnotationLikes();
-    }, [user, annotations]);
-
-    const handleReviewLikeClick = async (reviewId: string) => {
-        if (!user || reviewLoading[reviewId]) return;
-
-        setReviewLoading((prev) => ({ ...prev, [reviewId]: true }));
-        const newIsLiked = !reviewLikes[reviewId];
-        const newCount = newIsLiked
-            ? (reviewLikeCounts[reviewId] || 0) + 1
-            : Math.max(0, (reviewLikeCounts[reviewId] || 0) - 1);
-
-        // Optimistic update
-        setReviewLikes((prev) => ({ ...prev, [reviewId]: newIsLiked }));
-        setReviewLikeCounts((prev) => ({ ...prev, [reviewId]: newCount }));
-
-        try {
-            const response = await fetch("/api/likes/review", {
-                method: newIsLiked ? "POST" : "DELETE",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    userId: user.id,
-                    reviewId: reviewId,
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to update review like");
-            }
-        } catch (error) {
-            console.error("Review like operation failed:", error);
-            // Revert optimistic update
-            setReviewLikes((prev) => ({ ...prev, [reviewId]: !newIsLiked }));
-            setReviewLikeCounts((prev) => ({
-                ...prev,
-                [reviewId]: reviewLikeCounts[reviewId],
-            }));
-        } finally {
-            setReviewLoading((prev) => ({ ...prev, [reviewId]: false }));
-        }
-    };
-
-    // Handle annotation like click
-    const handleAnnotationLikeClick = async (annotationId: string) => {
-        if (!user || annotationLoading[annotationId]) return;
-
-        setAnnotationLoading((prev) => ({ ...prev, [annotationId]: true }));
-        const newIsLiked = !annotationLikes[annotationId];
-        const newCount = newIsLiked
-            ? (annotationLikeCounts[annotationId] || 0) + 1
-            : Math.max(0, (annotationLikeCounts[annotationId] || 0) - 1);
-
-        // Optimistic update
-        setAnnotationLikes((prev) => ({ ...prev, [annotationId]: newIsLiked }));
-        setAnnotationLikeCounts((prev) => ({
-            ...prev,
-            [annotationId]: newCount,
-        }));
-
-        try {
-            const response = await fetch("/api/likes/annotation", {
-                method: newIsLiked ? "POST" : "DELETE",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    userId: user.id,
-                    annotationId: annotationId,
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to update annotation like");
-            }
-        } catch (error) {
-            console.error("Annotation like operation failed:", error);
-            // Revert optimistic update
-            setAnnotationLikes((prev) => ({
-                ...prev,
-                [annotationId]: !newIsLiked,
-            }));
-            setAnnotationLikeCounts((prev) => ({
-                ...prev,
-                [annotationId]: annotationLikeCounts[annotationId],
-            }));
-        } finally {
-            setAnnotationLoading((prev) => ({
-                ...prev,
-                [annotationId]: false,
-            }));
-        }
-    };
-
     // Fetch like status
     useEffect(() => {
         const fetchLikeStatus = async () => {
@@ -662,7 +488,7 @@ const SongDetailClient = ({
                                 {trackStats.reviews}
                             </div>
                             <div className="text-xs text-[#6B6547] flex items-center justify-center">
-                                <Star className="w-3 h-3 mr-1" /> Reviews
+                                Reviews
                             </div>
                         </div>
                         <div className="text-center">
@@ -676,7 +502,7 @@ const SongDetailClient = ({
                         </div>
                         <div className="text-center">
                             <div className="text-xl font-bold text-[#5C5537]">
-                                {trackStats.avgRating.toFixed(1)}
+                                <Star className="inline mr-1" size={16} fill="currentColor"/>{trackStats.avgRating.toFixed(2)}
                             </div>
                             <div className="text-xs text-[#6B6547]">
                                 Avg Rating

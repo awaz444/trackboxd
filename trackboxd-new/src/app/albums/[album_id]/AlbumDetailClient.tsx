@@ -421,12 +421,12 @@ const AlbumDetailClient = ({
                                 {albumStats.reviews}
                             </div>
                             <div className="text-xs text-[#6B6547] flex items-center justify-center">
-                                <Star className="w-3 h-3 mr-1" /> Reviews
+                                Reviews
                             </div>
                         </div>
                         <div className="text-center">
                             <div className="text-xl font-bold text-[#5C5537]">
-                                {albumStats.avgRating.toFixed(1)}
+                                <Star className="inline mr-1" size={16} fill="currentColor"/>{albumStats.avgRating.toFixed(2)}
                             </div>
                             <div className="text-xs text-[#6B6547]">
                                 Avg Rating

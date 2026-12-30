@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link"
-import {Post} from "@/components/social/Post"
+import Link from "next/link";
+import Discussion from "@/components/social/Discussion";
 
 import { useState, useEffect, useCallback } from "react";
 import Footer from "@/components/Footer";
@@ -41,19 +41,19 @@ export default function ExplorePage() {
     async (items: { id: string; type: string }[]) => {
       if (!user) return;
       const uniqueItems = Array.from(
-        new Map(items.map((item) => [item.id, item])).values()
+        new Map(items.map((item) => [item.id, item])).values(),
       );
       const statuses = await Promise.all(
         uniqueItems.map((item) => {
           const endpoint = item.type === "album" ? "album" : "track";
           const queryParam = item.type === "album" ? "albumId" : "trackId";
           return fetch(
-            `/api/likes/${endpoint}?userId=${user.id}&${queryParam}=${item.id}`
+            `/api/likes/${endpoint}?userId=${user.id}&${queryParam}=${item.id}`,
           )
             .then((r) => r.json())
             .then((d) => ({ id: item.id, isLiked: d.isLiked }))
             .catch(() => ({ id: item.id, isLiked: false }));
-        })
+        }),
       );
       setLikes((prev) => {
         const next = { ...prev };
@@ -63,7 +63,7 @@ export default function ExplorePage() {
         return next;
       });
     },
-    [user]
+    [user],
   );
 
   useEffect(() => {
@@ -95,13 +95,27 @@ export default function ExplorePage() {
           peopleRes,
           usersRes,
         ] = await Promise.allSettled([
-          fetch("/api/home/new-on-trackboxd").then((r) => r.json()).then(value=>Array.isArray(value)?value:[]),
-          fetch("/api/home/popular-on-trackboxd").then((r) => r.json()).then(value=>Array.isArray(value)?value:[]),
-          fetch("/api/home/popular-reviews").then((r) => r.json()).then(value=>Array.isArray(value)?value:[]),
-          fetch("/api/home/popular-annotations").then((r) => r.json()).then(value=>Array.isArray(value)?value:[]),
-          fetch("/api/home/recommended-for-you").then((r) => r.json()).then(value=>Array.isArray(value)?value:[]),
-          fetch("/api/users/people-you-may-know").then((r) => r.json()).then(value=>Array.isArray(value)?value:[]),
-          fetch("/api/users/popular").then((r) => r.json()).then(value=>Array.isArray(value)?value:[]),
+          fetch("/api/home/new-on-trackboxd")
+            .then((r) => r.json())
+            .then((value) => (Array.isArray(value) ? value : [])),
+          fetch("/api/home/popular-on-trackboxd")
+            .then((r) => r.json())
+            .then((value) => (Array.isArray(value) ? value : [])),
+          fetch("/api/home/popular-reviews")
+            .then((r) => r.json())
+            .then((value) => (Array.isArray(value) ? value : [])),
+          fetch("/api/home/popular-annotations")
+            .then((r) => r.json())
+            .then((value) => (Array.isArray(value) ? value : [])),
+          fetch("/api/home/recommended-for-you")
+            .then((r) => r.json())
+            .then((value) => (Array.isArray(value) ? value : [])),
+          fetch("/api/users/people-you-may-know")
+            .then((r) => r.json())
+            .then((value) => (Array.isArray(value) ? value : [])),
+          fetch("/api/users/popular")
+            .then((r) => r.json())
+            .then((value) => (Array.isArray(value) ? value : [])),
         ]);
 
         let popItems: any[] = [];
@@ -128,8 +142,10 @@ export default function ExplorePage() {
           recItems = recommendedRes.value || [];
           setRecommended(recItems);
         }
-        if (peopleRes.status === "fulfilled") setPeopleYouMayKnow(peopleRes.value || []);
-        if (usersRes.status === "fulfilled") setPopularUsers(usersRes.value || []);
+        if (peopleRes.status === "fulfilled")
+          setPeopleYouMayKnow(peopleRes.value || []);
+        if (usersRes.status === "fulfilled")
+          setPopularUsers(usersRes.value || []);
         const allItems = [
           ...popItems,
           ...recItems,
@@ -150,7 +166,11 @@ export default function ExplorePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FFFBEb]" aria-busy="true" aria-label="Loading">
+      <div
+        className="min-h-screen bg-[#FFFBEb]"
+        aria-busy="true"
+        aria-label="Loading"
+      >
         <main className="max-w-6xl mx-auto px-4 pt-4 pb-8 md:py-8">
           <section className="mb-10">
             <HomeSectionHeader title="New on Trackboxd" />
@@ -190,7 +210,11 @@ export default function ExplorePage() {
 
           <section className="mb-10">
             <HomeSectionHeader title="Recommended for You" />
-            <TileRailSkeleton count={5} cols="sm:grid-cols-3 md:grid-cols-5" itemWidth="w-[38%]" />
+            <TileRailSkeleton
+              count={5}
+              cols="sm:grid-cols-3 md:grid-cols-5"
+              itemWidth="w-[38%]"
+            />
           </section>
         </main>
         <Footer variant="light" />
@@ -202,16 +226,26 @@ export default function ExplorePage() {
     <div className="min-h-screen bg-[#FFFBEb]">
       <main className="max-w-6xl mx-auto px-4 py-8">
         <h1 className="text-2xl font-bold text-[#514b31]">Explore</h1>
-        <nav className="flex gap-5 py-5 underline underline-offset-4"><Link href="/search">Search</Link><Link href="/tracks">Tracks</Link><Link href="/albums">Albums</Link><Link href="#people">People</Link></nav>
+        <nav className="flex gap-5 py-5 underline underline-offset-4">
+          <Link href="/search">Search</Link>
+          <Link href="/tracks">Tracks</Link>
+          <Link href="/albums">Albums</Link>
+          <Link href="#people">People</Link>
+        </nav>
         {/* New on Trackboxd */}
         <NewOnTrackboxd data={newContent} likes={likes} />
 
         {/* Popular on Trackboxd (items) */}
         <PopularOnTrackboxd data={popularItems} likes={likes} />
 
-        <section className="max-w-2xl my-8"><HomeSectionHeader title="Popular writing"/>
-        {[...popularReviews,...popularAnnotations].sort((a,b)=>b.like_count-a.like_count).map(r=>
-        <Post key={r.id} post={{...r,kind:r.track_id?"annotation":"review",href:"/"+(r.item_type==="album"?"albums":"songs")+"/"+(r.item_id||r.track_id),track:{name:r.track_name||r.item_name,artist:r.artist,cover_url:r.cover_url}}}/>)}</section>
+        <section className="max-w-2xl my-8">
+          <HomeSectionHeader title="Popular writing" />
+          {[...popularReviews, ...popularAnnotations]
+            .sort((a, b) => b.like_count - a.like_count)
+            .map((r) => (
+              <Discussion key={r.key} entry={r}/>
+            ))}
+        </section>
         {/* Recommended for You */}
         <RecommendedForYou
           data={recommended}
@@ -220,7 +254,9 @@ export default function ExplorePage() {
         />
 
         {/* People You May Know */}
-        <div id="people"><PeopleYouMayKnow data={peopleYouMayKnow} /></div>
+        <div id="people">
+          <PeopleYouMayKnow data={peopleYouMayKnow} />
+        </div>
 
         {/* Popular Users */}
         <PopularUsersSection data={popularUsers} />

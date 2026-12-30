@@ -93,7 +93,7 @@ export async function PUT(
   
     const { rating, text, isPublic } = body;
   
-    if (rating === undefined || !text || isPublic === undefined) {
+    if (!Number.isInteger(rating*2) || rating<0.5 || rating>5 || typeof isPublic !== "boolean") {
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 }

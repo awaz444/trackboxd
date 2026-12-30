@@ -1,4 +1,6 @@
 "use client";
+import { Post, fromEntry } from "../social/Post";
+import { useAuth } from "@/contexts/AuthContext";
 import React, { useState } from "react";
 import { Edit, Trash, Heart } from "lucide-react";
 import { Review } from "@/app/tracks/types";
@@ -11,17 +13,18 @@ interface EditableReviewCardProps {
   onDelete: (reviewId: string) => void;
 }
 
-const EditableReviewCard: React.FC<EditableReviewCardProps> = ({ 
-  review, 
-  onEdit, 
-  onDelete 
+const EditableReviewCard: React.FC<EditableReviewCardProps> = ({
+  review,
+  onEdit,
+  onDelete,
 }) => {
+  const { user } = useAuth();
   const [isEditMode, setIsEditMode] = useState(false);
 
   const handleSave = (updatedReview: any) => {
     onEdit({
       ...review,
-      ...updatedReview
+      ...updatedReview,
     });
     setIsEditMode(false);
   };
@@ -29,7 +32,7 @@ const EditableReviewCard: React.FC<EditableReviewCardProps> = ({
   if (isEditMode) {
     return (
       <div className="py-3 mb-4">
-        <ReviewForm 
+        <ReviewForm
           onClose={() => setIsEditMode(false)}
           onSave={handleSave}
           initialReview={{
@@ -42,82 +45,41 @@ const EditableReviewCard: React.FC<EditableReviewCardProps> = ({
               name: review.item.name,
               artist: review.item.artist,
               album: review.item.album,
-              coverArt: review.item.cover_url
-            }
+              coverArt: review.item.cover_url,
+            },
           }}
         />
       </div>
     );
   }
 
+  if (!user) return null;
+  const post = fromEntry({
+    ...review,
+    users: { id: user.id, name: user.name, image_url: user.image_url || "" },
+  });
   return (
-    <div className="py-3 mb-4">
-      <div className="flex items-start gap-4">
-        <div className="w-16 h-16 relative overflow-hidden rounded-lg bg-[#5C5537]/10 flex-shrink-0">
-          <img
-            src={review.item.cover_url || "/default-album.png"}
-            alt={`${review.item.name} cover`}
-            className="w-full h-full object-cover"
-          />
+    <Post
+      post={post}
+      menu={
+        <div className="flex gap-1">
+          <button
+            aria-label="Edit review"
+            className="size-11 grid place-items-center"
+            onClick={() => setIsEditMode(true)}
+          >
+            <Edit size={16} />
+          </button>
+          <button
+            aria-label="Delete review"
+            className="size-11 grid place-items-center"
+            onClick={() => onDelete(review.id)}
+          >
+            <Trash size={16} />
+          </button>
         </div>
-        
-        <div className="flex-1 min-w-0">
-          <div className="flex justify-between items-start gap-2 mb-2">
-            <div className="min-w-0">
-              <h3 className="font-semibold text-[#5C5537] truncate">
-                {review.item.name}
-              </h3>
-              <p className="text-[#6B6547] text-sm truncate">
-                {review.item.artist}
-              </p>
-              <p className="text-[#6B6547] text-xs truncate">
-                {review.item.album}
-              </p>
-            </div>
-            
-            <div className="flex gap-1 shrink-0">
-              <button 
-                onClick={() => setIsEditMode(true)}
-                className="p-2 text-[#5C5537] hover:bg-[#5C5537]/10 rounded-full transition-colors"
-              >
-                <Edit size={16} />
-              </button>
-              <button 
-                onClick={() => onDelete(review.id)}
-                className="p-2 text-red-500 hover:bg-red-100 rounded-full transition-colors"
-              >
-                <Trash size={16} />
-              </button>
-            </div>
-          </div>
-
-          <div className="mb-3">
-            <RatingStars rating={review.rating} />
-          </div>
-          
-          {review.text && (
-            <p className="text-[#5C5537] text-sm mb-3">
-              {review.text}
-            </p>
-          )}
-          
-          <div className="flex justify-between items-center text-xs">
-            <div className="flex items-center gap-2 text-[#6B6547]">
-              <span>{new Date(review.created_at).toLocaleDateString()}</span>
-            </div>
-            
-            <div className="flex items-center space-x-3">
-              <div className="flex items-center space-x-1 text-[#6B6547]">
-                <Heart className="w-3 h-3" />
-                <span className="text-xs">{review.like_count || 0}</span>
-              </div>
-              
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      }
+    />
   );
 };
-
 export default EditableReviewCard;

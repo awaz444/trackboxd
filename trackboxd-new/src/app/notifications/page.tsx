@@ -135,7 +135,7 @@ const NotificationsPage = () => {
         <div className="max-w-5xl mx-auto px-4 py-8 text-center">
           <p className="text-lg mb-4 text-[#5C5537]">Please log in to view notifications</p>
           <Link 
-            href="/login" 
+            href="/?auth=login"
             className="bg-[#5C5537] text-white px-4 py-2 rounded-full hover:bg-[#3E3725]"
           >
             Log in

@@ -1,4 +1,6 @@
 // EditableAnnotationCard.tsx
+import { Post, fromEntry } from "../social/Post";
+import { useAuth } from "@/contexts/AuthContext";
 import React, { useState } from "react";
 import { Edit, Trash, Clock, Heart, MessageCircle } from "lucide-react";
 import { Annotation } from "@/app/tracks/types";
@@ -10,23 +12,24 @@ interface EditableAnnotationCardProps {
   onDelete: (annotationId: string) => void;
 }
 
-const EditableAnnotationCard: React.FC<EditableAnnotationCardProps> = ({ 
-  annotation, 
-  onEdit, 
-  onDelete 
+const EditableAnnotationCard: React.FC<EditableAnnotationCardProps> = ({
+  annotation,
+  onEdit,
+  onDelete,
 }) => {
+  const { user } = useAuth();
   const [isEditMode, setIsEditMode] = useState(false);
-  
+
   const formatDuration = (seconds: number): string => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = Math.floor(seconds % 60);
-    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
   const handleSave = (updatedAnnotation: any) => {
     onEdit({
       ...annotation,
-      ...updatedAnnotation
+      ...updatedAnnotation,
     });
     setIsEditMode(false);
   };
@@ -34,7 +37,7 @@ const EditableAnnotationCard: React.FC<EditableAnnotationCardProps> = ({
   if (isEditMode) {
     return (
       <div className="py-3 mb-4">
-        <AnnotationForm 
+        <AnnotationForm
           onClose={() => setIsEditMode(false)}
           onSave={handleSave}
           initialAnnotation={{
@@ -47,86 +50,41 @@ const EditableAnnotationCard: React.FC<EditableAnnotationCardProps> = ({
               name: annotation.item.name,
               artist: annotation.item.artist,
               album: annotation.item.album,
-              coverArt: annotation.item.cover_url
-            }
+              coverArt: annotation.item.cover_url,
+            },
           }}
         />
       </div>
     );
   }
 
+  if (!user) return null;
+  const post = fromEntry({
+    ...annotation,
+    users: { id: user.id, name: user.name, image_url: user.image_url || "" },
+  });
   return (
-    <div className="py-3 mb-4">
-      <div className="flex items-start gap-4">
-        <div className="w-16 h-16 relative overflow-hidden rounded-lg bg-[#5C5537]/10 flex-shrink-0">
-          <img
-            src={annotation.item.cover_url || "/default-album.png"}
-            alt={`${annotation.item.name} cover`}
-            className="w-full h-full object-cover"
-          />
+    <Post
+      post={post}
+      menu={
+        <div className="flex gap-1">
+          <button
+            aria-label="Edit annotation"
+            className="size-11 grid place-items-center"
+            onClick={() => setIsEditMode(true)}
+          >
+            <Edit size={16} />
+          </button>
+          <button
+            aria-label="Delete annotation"
+            className="size-11 grid place-items-center"
+            onClick={() => onDelete(annotation.id)}
+          >
+            <Trash size={16} />
+          </button>
         </div>
-        
-        <div className="flex-1 min-w-0">
-          <div className="flex justify-between items-start gap-2 mb-2">
-            <div className="min-w-0">
-              <h3 className="font-semibold text-[#5C5537] truncate">
-                {annotation.item.name}
-              </h3>
-              <p className="text-[#6B6547] text-sm truncate">
-                {annotation.item.artist}
-              </p>
-              <p className="text-[#6B6547] text-xs truncate">
-                {annotation.item.album}
-              </p>
-            </div>
-            
-            <div className="flex gap-1 shrink-0">
-              <button 
-                onClick={() => setIsEditMode(true)}
-                className="p-2 text-[#5C5537] hover:bg-[#5C5537]/10 rounded-full transition-colors"
-              >
-                <Edit size={16} />
-              </button>
-              <button 
-                onClick={() => onDelete(annotation.id)}
-                className="p-2 text-red-500 hover:bg-red-100 rounded-full transition-colors"
-              >
-                <Trash size={16} />
-              </button>
-            </div>
-          </div>
-
-          <div className="mb-3 flex items-center gap-1 text-[#6B6547] text-sm">
-            <Clock size={14} />
-            <span>{formatDuration(annotation.timestamp)}</span>
-          </div>
-          
-          {annotation.text && (
-            <p className="text-[#5C5537] text-sm mb-3">
-              {annotation.text}
-            </p>
-          )}
-          
-          <div className="flex justify-between items-center text-xs">
-            <div className="flex items-center gap-2 text-[#6B6547]">
-              <span>{new Date(annotation.created_at).toLocaleDateString()}</span>
-            </div>
-            
-            <div className="flex items-center space-x-3">
-              <div className="flex items-center space-x-1 text-[#6B6547]">
-                <Heart className="w-3 h-3" />
-                <span className="text-xs">{annotation.like_count || 0}</span>
-              </div>
-              {/* <div className="flex items-center space-x-1 text-[#6B6547]">
-                <MessageCircle className="w-3 h-3" />
-                <span className="text-xs">{annotation.comment_count || 0}</span>
-              </div> */}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      }
+    />
   );
 };
-
 export default EditableAnnotationCard;

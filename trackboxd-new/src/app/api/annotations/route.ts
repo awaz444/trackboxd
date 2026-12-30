@@ -1,3 +1,4 @@
+import {createReader} from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (annotationId) {
         try {
             const cookieStore = cookies();
-            const supabase = createClient(cookieStore);
+            const supabase = createReader(cookieStore);
 
             const { data: annotation, error } = await supabase
                 .from("annotations")
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
     if (userId && trackId) {
         try {
             const cookieStore = cookies();
-            const supabase = createClient(cookieStore);
+            const supabase = createReader(cookieStore);
 
             const viewer = await getRequestUser(req);
             const access = await getContentAccess(supabase, userId, viewer?.id);

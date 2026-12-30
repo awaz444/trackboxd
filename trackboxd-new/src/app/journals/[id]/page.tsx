@@ -1,7 +1,7 @@
 import {socialQuery} from "@/lib/social-server"
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import { createClient } from "@/lib/supabase/server";
+import { createReader as createClient } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/get-server-user";
 import JournalDetailClient from "./JournalDetailClient";
 import Link from "next/link";

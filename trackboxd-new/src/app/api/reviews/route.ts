@@ -1,3 +1,4 @@
+import {createReader} from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (reviewId) {
         try {
             const cookieStore = cookies();
-            const supabase = createClient(cookieStore);
+            const supabase = createReader(cookieStore);
 
             const { data: review, error } = await supabase
                 .from("reviews")
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
     if (userId && itemId) {
         try {
             const cookieStore = cookies();
-            const supabase = createClient(cookieStore);
+            const supabase = createReader(cookieStore);
 
             const viewer = await getRequestUser(req);
             const access = await getContentAccess(supabase, userId, viewer?.id);
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
             }
 
             const { data: review, error } = await query
-                .order("created_at", { ascending: false })
+                .order("rated_at", { ascending: false })
                 .limit(1)
                 .maybeSingle();
 
@@ -221,7 +222,6 @@ async function createReview(body: any, supabase: any, userId: string) {
             .select()
             .single();
         if (reviewError) {
-
             if (reviewError.code === "23505") {
                 // await supabase.rpc('rollback'); // Removed
                 return NextResponse.json(

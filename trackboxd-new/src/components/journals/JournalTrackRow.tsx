@@ -208,7 +208,7 @@ const JournalTrackRow: React.FC<JournalTrackRowProps> = ({
                     <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <RatingStars rating={localReview.rating} showNumber={false} />
-                            
+
                         </div>
                         <div className="flex items-center gap-3">
                             {isOwner && (

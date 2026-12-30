@@ -5,10 +5,10 @@ import { cookies } from "next/headers";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-export const createClient = (cookieStore: ReturnType<typeof cookies>) => {
+export const createClient = (cookieStore: ReturnType<typeof cookies>,key=supabaseKey) => {
   return createServerClient(
     supabaseUrl!,
-    supabaseKey!,
+    key!,
     {
       cookies: {
         async getAll() {
@@ -29,3 +29,5 @@ export const createClient = (cookieStore: ReturnType<typeof cookies>) => {
     },
   );
 };
+
+export const createReader=(store:ReturnType<typeof cookies>)=>createClient(store,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
