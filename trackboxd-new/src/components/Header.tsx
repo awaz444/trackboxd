@@ -265,9 +265,7 @@ const Header: React.FC<HeaderProps> = ({ }) => {
     const navItems = authUser
         ? [
               { label: "Home", href: "/home" },
-              { label: "Activity", href: "/activity" },
-              { label: "Tracks", href: "/tracks" },
-              { label: "Albums", href: "/albums" },
+              { label: "Explore", href: "/explore" },
           ]
         : [
               { label: "Home", href: "/" },

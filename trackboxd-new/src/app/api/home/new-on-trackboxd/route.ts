@@ -1,3 +1,4 @@
+import { socialQuery } from "@/lib/social-server"
 import { getServerUser } from "@/lib/supabase/get-server-user";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -13,33 +14,8 @@ export async function GET() {
       return new NextResponse("Not authenticated", { status: 401 });
     }
 
-    const { data: reviews, error } = await supabase
-      .from("reviews")
-      .select(`
-        id,
-        rating,
-        text,
-        created_at,
-        item_id,
-        spotify_items!reviews_item_id_fkey (
-          id,
-          type,
-          name,
-          artist,
-          cover_url
-        ),
-        users!reviews_user_id_fkey (
-          id,
-          name,
-          image_url
-        )
-      `)
-      .eq("is_public", true)
-      .order("created_at", { ascending: false })
-      .limit(4);
-
-    if (error) throw error;
-
+    const posts=await socialQuery(user.id,{op:"feed",tab:"new-on-trackboxd"})
+    const reviews=posts.map((p:any)=>({...p,users:p.user,spotify_items:{...p.track,type:p.href.startsWith("/albums")?"album":"track",id:p.href.split("/").pop()},item_id:p.href.split("/").pop(),track_id:p.href.split("/").pop()}))
     const formatted = (reviews || []).map((r: any) => ({
       review_id: r.id,
       rating: r.rating,

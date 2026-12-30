@@ -76,14 +76,22 @@ const AlbumDetailClient = ({
     const [loading, setLoading] = useState(!initialAlbum);
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<"tracks" | "reviews">("tracks");
+    const { user } = useUser();
     const [reviews, setReviews] = useState<Review[]>([]);
+    useEffect(()=>{
+      if(!album||!user)return
+      const key="music/"+user.id
+      const current={id:album.id,name:album.name,artist:album.artists.map(a=>a.name).join(", "),album:album.name,coverArt:album.images[0]?.url,type:"album",release_date:""}
+      localStorage.setItem(key,JSON.stringify([current,...JSON.parse(localStorage.getItem(key)||"[]").filter((x:{id:string})=>x.id!==current.id)].slice(0,6)))
+    },[album,user?.id])
+
     const [loadingReviews, setLoadingReviews] = useState(false);
     const [reviewsError, setReviewsError] = useState<string | null>(null);
     const [ratingDistribution, setRatingDistribution] = useState([
         0, 0, 0, 0, 0,
     ]);
 
-    const { user } = useUser();
+
     const [isLiked, setIsLiked] = useState(false);
     const [likeLoading, setLikeLoading] = useState(false);
     const [showReviewForm, setShowReviewForm] = useState(false);

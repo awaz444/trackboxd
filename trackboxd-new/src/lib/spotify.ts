@@ -331,3 +331,7 @@ export const searchTracksAndAlbums = async (query: string, options: SearchTracks
     albums: albums.albums?.items || [],
   };
 };
+export async function searchArtists(query:string){
+ const result=await fetchSpotifyJson<{artists:{items:unknown[]}}>(SEARCH_ENDPOINT+"?type=artist&limit=8&q="+encodeURIComponent(query))
+ return {artists:result.artists.items}
+}

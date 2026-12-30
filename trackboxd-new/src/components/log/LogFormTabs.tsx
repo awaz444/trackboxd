@@ -1,56 +1,18 @@
-// LogFormTabs.tsx
-"use client";
-
-import React, { useState } from "react";
-import { MessageSquare, Music } from "lucide-react";
-import ReviewForm from "./forms/ReviewForm";
-import AnnotationForm from "./forms/AnnotationForm";
-
-interface LogFormTabsProps {
-  onClose: () => void;
+"use client"
+import {useState,useEffect} from "react"
+import Link from "next/link"
+import {Music,MusicPicker} from "./MusicPicker"
+import ReviewForm from "./forms/ReviewForm"
+import AnnotationForm from "./forms/AnnotationForm"
+import {useAuth} from "@/contexts/AuthContext"
+export default function LogFormTabs({onClose}:{onClose:()=>void}){
+ const {user}=useAuth()
+ const [music,set]=useState<Music>(),[annotate,select]=useState(false),[recent,load]=useState<Music[]>([])
+ useEffect(()=>{load(JSON.parse(localStorage.getItem("music/"+user?.id)||"[]"))},[user])
+ if(!music)return <><MusicPicker select={set} initial={recent}/><Link onClick={onClose} className="inline-block mt-6 py-3 underline underline-offset-4" href="/journals/new">Start a journal</Link></>
+ return <><button className="text-sm mb-4" onClick={()=>{set(undefined);select(false)}}>← Change music</button>
+ <div className="flex gap-6 mb-4">
+ <button className="aria-pressed:font-bold min-h-11" aria-pressed={!annotate} onClick={()=>select(false)}>Rate or review</button>
+ {music.type==="track"&&<button className="aria-pressed:font-bold min-h-11" aria-pressed={annotate} onClick={()=>select(true)}>Annotate a moment</button>}</div>
+ {annotate?<AnnotationForm initialTrack={music} onClose={onClose}/>:<ReviewForm initialTrack={music.type==="track"?music:undefined} initialAlbum={music.type==="album"?music:undefined} onClose={onClose}/>}</>
 }
-
-const LogFormTabs: React.FC<LogFormTabsProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<"review" | "annotation">("review");
-
-  return (
-    <div className="flex flex-col">
-      {/* Tabs */}
-      <div className="flex gap-2 mb-6">
-        <button
-          className={`flex items-center gap-2 px-4 py-3 font-medium ${
-            activeTab === "review"
-              ? "text-[#5C5537] border-b-2 border-[#5C5537]"
-              : "text-[#6B6547] hover:text-[#5C5537]"
-          }`}
-          onClick={() => setActiveTab("review")}
-        >
-          <MessageSquare className="w-5 h-5" />
-          <span>Review</span>
-        </button>
-        <button
-          className={`flex items-center gap-2 px-4 py-3 font-medium ${
-            activeTab === "annotation"
-              ? "text-[#5C5537] border-b-2 border-[#5C5537]"
-              : "text-[#6B6547] hover:text-[#5C5537]"
-          }`}
-          onClick={() => setActiveTab("annotation")}
-        >
-          <Music className="w-5 h-5" />
-          <span>Annotation</span>
-        </button>
-      </div>
-
-      {/* Form Content */}
-      <div className="min-h-[400px]">
-        {activeTab === "review" ? (
-          <ReviewForm onClose={onClose} />
-        ) : (
-          <AnnotationForm onClose={onClose} />
-        )}
-      </div>
-    </div>
-  );
-};
-
-export default LogFormTabs;

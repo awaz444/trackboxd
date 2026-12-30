@@ -25,6 +25,14 @@ begin
  if q?'post' then
   return (select post_json(e,v) from readable(v) e where e.key=q->>'post');
  end if;
+ if tab in ('popular-reviews','popular-annotations','new-on-trackboxd') then
+  return (select coalesce(jsonb_agg(post_json(r.entry,v)),'[]') from
+   (select e as entry from readable(v) e where e.published and visible(null,e.user_id)
+   and e.kind=case when tab='popular-annotations' then 'annotation' else 'review' end
+   and (tab='new-on-trackboxd' or (e.created_at>now()-interval '14 days' and nullif(btrim(e.text),'') is not null))
+   order by case when tab<>'new-on-trackboxd' then (select count(*) from public.likes where target_id::text=e.id and target_type::text=e.kind) end desc,e.created_at desc
+   limit case when tab='new-on-trackboxd' then 4 else 5 end) r);
+ end if;
  if tab not in ('latest','friends','posts','replies','ratings') or tab is null then raise exception 'Invalid feed'; end if;
  if tab in ('posts','replies','ratings') and not visible(v,owner_id) then raise exception 'Private profile'; end if;
  with events as (

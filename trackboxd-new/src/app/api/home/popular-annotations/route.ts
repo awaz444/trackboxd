@@ -1,3 +1,4 @@
+import { socialQuery } from "@/lib/social-server"
 import { getServerUser } from "@/lib/supabase/get-server-user";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -17,36 +18,8 @@ export async function GET() {
       Date.now() - 14 * 24 * 60 * 60 * 1000
     ).toISOString();
 
-    const { data: annotations, error } = await supabase
-      .from("annotations")
-      .select(`
-        id,
-        text,
-        timestamp,
-        like_count,
-        created_at,
-        track_id,
-        spotify_items!annotations_track_id_fkey (
-          id,
-          name,
-          artist,
-          cover_url,
-          spotify_url
-        ),
-        users!annotations_user_id_fkey (
-          id,
-          name,
-          image_url,
-          username
-        )
-      `)
-      .eq("is_public", true)
-      .gte("created_at", fourteenDaysAgo)
-      .order("like_count", { ascending: false })
-      .limit(5);
-
-    if (error) throw error;
-
+    const posts=await socialQuery(user.id,{op:"feed",tab:"popular-annotations"})
+    const annotations=posts.map((p:any)=>({...p,users:p.user,spotify_items:{...p.track,type:p.href.startsWith("/albums")?"album":"track",id:p.href.split("/").pop()},item_id:p.href.split("/").pop(),track_id:p.href.split("/").pop()}))
     const formatted = (annotations || []).map((a: any) => ({
       id: a.id,
       text: a.text,
