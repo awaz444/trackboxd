@@ -221,12 +221,7 @@ async function createReview(body: any, supabase: any, userId: string) {
             .select()
             .single();
         if (reviewError) {
-            if (reviewError.message?.includes("REVIEW_LIMIT")) {
-                return NextResponse.json(
-                    { error: "You can write up to 5 reviews per track or album" },
-                    { status: 400 }
-                );
-            }
+
             if (reviewError.code === "23505") {
                 // await supabase.rpc('rollback'); // Removed
                 return NextResponse.json(

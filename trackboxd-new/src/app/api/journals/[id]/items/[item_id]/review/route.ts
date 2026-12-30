@@ -86,7 +86,7 @@ export async function POST(
     const reviewText = text.trim();
 
     // Editing: this journal entry already has its own review, so update that
-    // one (the database keeps the rating shared across the person's reviews).
+
     if (journalItem.review_id && journalItem.is_native_review) {
         const { data: updated, error: updateError } = await supabase
             .from("reviews")
@@ -106,7 +106,7 @@ export async function POST(
 
     // New journal review. It is ALWAYS a separate review with the journal's
     // privacy: it never overwrites a review the person already published.
-    // The database gives it the person's existing rating for this item, if any.
+
     const { data: review, error: reviewError } = await supabase
         .from("reviews")
         .insert({
@@ -120,12 +120,7 @@ export async function POST(
         .single();
 
     if (reviewError) {
-        if (reviewError.message?.includes("REVIEW_LIMIT")) {
-            return NextResponse.json(
-                { error: "You can write up to 5 reviews per track or album" },
-                { status: 400 }
-            );
-        }
+
         console.error("Review creation error:", reviewError);
         return NextResponse.json({ error: "Internal server error" }, { status: 500 });
     }

@@ -10,7 +10,7 @@ import Footer from "@/components/Footer";
 import useUser from "@/hooks/useUser";
 import SignupPrompt from "@/components/SignupPrompt";
 import ReviewForm from "@/components/log/forms/ReviewForm";
-import ReviewThreads from "@/components/songs/ReviewThreads";
+import { Post } from "@/components/social/Post";
 import AnnotationForm from "@/components/log/forms/AnnotationForm";
 import { spotifyToTrack } from "@/utils/trackConverters";
 import MediaCard from "@/components/MediaCard";
@@ -735,82 +735,10 @@ const SongDetailClient = ({
                             {loadingReviews && reviews.length === 0 && (
                                 <ReviewListSkeleton cover={false} />
                             )}
-                            <ReviewThreads
-                                reviews={reviews}
-                                renderEntry={(review, ctx) => (
-                                    <article
-                                        itemScope={ctx.index === 0}
-                                        itemType={ctx.index === 0 ? "https://schema.org/Review" : undefined}
-                                        className="py-3"
-                                    >
-                                        <header className="flex justify-between items-start min-h-[3.5rem]">
-                                            {ctx.index === 0 ? (
-                                                <div className="flex items-start gap-3">
-                                                    <img
-                                                        src={review.users.image_url || "/default-avatar.jpg"}
-                                                        alt={review.users.name}
-                                                        className="w-10 h-10 rounded-full mt-0.5"
-                                                        onError={(e) => {
-                                                            e.currentTarget.src = "/default-avatar.jpg";
-                                                        }}
-                                                    />
-                                                    <div>
-                                                        <span itemProp="author" itemScope itemType="https://schema.org/Person">
-                                                            <span itemProp="name" className="font-medium text-sm text-[#5C5537]">
-                                                                {review.users.name}
-                                                            </span>
-                                                        </span>
-                                                        <div itemProp="reviewRating" itemScope itemType="https://schema.org/Rating">
-                                                            <meta itemProp="ratingValue" content={String(ctx.rating)} />
-                                                            <meta itemProp="bestRating" content="5" />
-                                                            <div className="mt-1"><RatingStars rating={ctx.rating} /></div>
-                                                        </div>
-                                                        {ctx.isThread && (
-                                                            <p className="mt-1 text-xs text-[#6B6547]">
-                                                                {ctx.count} reviews over time
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-xs font-medium text-[#6B6547]">
-                                                    Update {ctx.index}
-                                                </span>
-                                            )}
-                                            <button
-                                                onClick={() => handleReviewLikeClick(review.id)}
-                                                disabled={reviewLoading[review.id]}
-                                                className={`group flex items-center space-x-1 focus:outline-none cursor-pointer ${reviewLoading[review.id] ? pendingClass : ""}`}
-                                            >
-                                                <Heart
-                                                    className={`w-4 h-4 transition-all duration-200 ${
-                                                        reviewLikes[review.id]
-                                                            ? "text-[#5C5537] fill-[#5C5537]"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                />
-                                                <span
-                                                    className={`text-sm transition-colors duration-200 ${
-                                                        reviewLikes[review.id]
-                                                            ? "text-[#5C5537] font-medium"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                >
-                                                    {reviewLikeCounts[review.id] ?? review.like_count}
-                                                </span>
-                                            </button>
-                                        </header>
-                                        <p itemProp={ctx.index === 0 ? "reviewBody" : undefined} className="text-sm text-[#5C5537] mb-3 line-clamp-2">
-                                            {review.text}
-                                        </p>
-                                        <footer className="flex justify-between items-center text-xs">
-                                            <time dateTime={review.created_at} className="text-[#6B6547]">
-                                                {formatDate(review.created_at)}
-                                            </time>
-                                        </footer>
-                                    </article>
-                                )}
-                            />
+                            {track && reviews.map(entry => (
+                                <Post key={entry.id} post={{ ...entry, kind:"review",user:entry.users,href:"/songs/"+track.id,
+                                track:{name:track.name,artist:track.artists.map(a=>a.name).join(", "),cover_url:track.album.images[0]?.url||null} }} />
+                            ))}
                         </div>
                     )}
 
@@ -819,85 +747,10 @@ const SongDetailClient = ({
                             {loadingAnnotations && annotations.length === 0 && (
                                 <ReviewListSkeleton cover={false} />
                             )}
-                            {annotations.map((annotation) => {
-                                const minutes = Math.floor(annotation.timestamp / 60);
-                                const seconds = Math.floor(annotation.timestamp % 60);
-                                const timestampStr = `${minutes}:${seconds.toString().padStart(2, "0")}`;
-
-                                return (
-                                    <article
-                                        key={annotation.id}
-                                        itemScope
-                                        itemType="https://schema.org/Comment"
-                                        className="py-3"
-                                    >
-                                        {/* Timestamp reference — keeps lyric position and annotation body together for LLM crawlers */}
-                                        <blockquote
-                                            itemProp="about"
-                                            cite={`${SITE_URL}/songs/${params.song_id}`}
-                                            className="border-l-2 border-[#5C5537]/30 pl-3 mb-3"
-                                        >
-                                            <div className="flex items-center gap-2">
-                                                <img
-                                                    src={annotation.users.image_url || "/default-avatar.jpg"}
-                                                    alt={annotation.users.name}
-                                                    className="w-8 h-8 rounded-full"
-                                                    onError={(e) => { e.currentTarget.src = "/default-avatar.jpg"; }}
-                                                />
-                                                <span itemProp="author" itemScope itemType="https://schema.org/Person">
-                                                    <a
-                                                        itemProp="url"
-                                                        href={`/profile/${encodeURIComponent(annotation.users.name)}`}
-                                                        className="font-medium text-sm text-[#5C5537] hover:underline"
-                                                    >
-                                                        <span itemProp="name">{annotation.users.name}</span>
-                                                    </a>
-                                                </span>
-                                                <time
-                                                    dateTime={`PT${Math.floor(annotation.timestamp)}S`}
-                                                    className="text-xs text-[#6B6547]"
-                                                >
-                                                    at {timestampStr}
-                                                </time>
-                                            </div>
-                                        </blockquote>
-
-                                        <aside itemProp="text">
-                                            <p className="text-sm text-[#5C5537] mb-3">
-                                                {annotation.text}
-                                            </p>
-                                        </aside>
-
-                                        <footer className="flex justify-between items-center text-xs">
-                                            <time dateTime={annotation.created_at} className="text-[#6B6547]">
-                                                {formatDate(annotation.created_at)}
-                                            </time>
-                                            <button
-                                                onClick={() => handleAnnotationLikeClick(annotation.id)}
-                                                disabled={annotationLoading[annotation.id]}
-                                                className={`group flex items-center space-x-1 focus:outline-none cursor-pointer ${annotationLoading[annotation.id] ? pendingClass : ""}`}
-                                            >
-                                                <Heart
-                                                    className={`w-4 h-4 transition-all duration-200 ${
-                                                        annotationLikes[annotation.id]
-                                                            ? "text-[#5C5537] fill-[#5C5537]"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                />
-                                                <span
-                                                    className={`text-sm transition-colors duration-200 ${
-                                                        annotationLikes[annotation.id]
-                                                            ? "text-[#5C5537] font-medium"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                >
-                                                    {annotationLikeCounts[annotation.id] ?? annotation.like_count}
-                                                </span>
-                                            </button>
-                                        </footer>
-                                    </article>
-                                );
-                            })}
+                            {track && annotations.map(entry => (
+                                <Post key={entry.id} post={{ ...entry, kind:"annotation",user:entry.users,href:"/songs/"+track.id,
+                                track:{name:track.name,artist:track.artists.map(a=>a.name).join(", "),cover_url:track.album.images[0]?.url||null} }} />
+                            ))}
                         </div>
                     )}
 
@@ -909,9 +762,6 @@ const SongDetailClient = ({
                             <div className="bg-[#FFFBEb] rounded-lg p-6 w-full max-w-2xl shadow-lg relative z-10">
                                 <ReviewForm
                                     onClose={() => setShowReviewForm(false)}
-                                    lockedRating={
-                                        user ? reviews.find((r) => r.users.id === user.id)?.rating : undefined
-                                    }
                                     initialTrack={{
                                         id: track.id,
                                         name: track.name,
