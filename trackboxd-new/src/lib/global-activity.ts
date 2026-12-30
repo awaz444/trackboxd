@@ -70,7 +70,7 @@ export async function getGlobalActivity(): Promise<GlobalActivity> {
     (reviewsRes.data || []).forEach((r: any) => {
       const track = one(r.spotify_items);
       const user = one(r.users);
-      if (!track || !user?.name || user.profile_private) return;
+      if (!track || !user?.name || user.profile_private || !r.text?.trim()) return;
       all.push({
         id: r.id,
         kind: "review",
@@ -96,7 +96,7 @@ export async function getGlobalActivity(): Promise<GlobalActivity> {
         text: a.text || null,
         rating: null,
         timestamp: typeof a.timestamp === "number" ? a.timestamp : null,
-        href: `/annotations/${a.id}`,
+        href: `/songs/${track.id}`,
         track: { name: track.name, artist: track.artist, cover_url: track.cover_url ?? null },
         user: { name: user.name, image_url: user.image_url ?? null },
         country: toCountry(user.country),

@@ -168,9 +168,6 @@ const MediaCard: React.FC<MediaCardProps> = ({
                 {reviewRating !== undefined && reviewRating > 0 && (
                   <StarRating rating={reviewRating} />
                 )}
-                {hasReviewText && (
-                  <Star className="w-3 h-3 text-[#6B6547]" />
-                )}
               </div>
             )}
           </div>
@@ -231,7 +228,7 @@ const MediaCard: React.FC<MediaCardProps> = ({
             <p className="text-xs text-[#6B6547] truncate">{artist}</p>
           )}
           {avgRating !== undefined && avgRating > 0 && (
-            <StarRating rating={avgRating} />
+            <span className="inline-flex items-center gap-1 text-sm"><Star size={14} fill="currentColor"/>{Number(avgRating).toFixed(2)}</span>
           )}
           {showPopularStats && (
             <div className="flex items-center gap-3 mt-1">
@@ -245,7 +242,7 @@ const MediaCard: React.FC<MediaCardProps> = ({
               </span>
               {reviewCount !== undefined && (
                 <span className="flex items-center gap-1 text-xs text-[#6B6547]">
-                  <Star className="w-3 h-3" />
+                  Reviews
                   {reviewCount}
                 </span>
               )}
