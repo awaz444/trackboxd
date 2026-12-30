@@ -1,3 +1,4 @@
+import {socialQuery} from "@/lib/social-server"
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -25,8 +26,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         return NextResponse.json({ error: "Journal not found" }, { status: 404 });
     }
 
-    // Private journals are unlisted, not access-controlled: anyone with the
-    // direct link can view, but they're omitted from profile/listing queries.
+    const currentUser=await getAuthUser(req);
+    if ((!journal.is_public && currentUser?.id!==journal.user_id) ||
+        !await socialQuery(currentUser?.id??null,{op:"access",other:journal.user_id})) return NextResponse.json({error:"Journal not found"},{status:404});
 
     // Fetch items with track metadata and reviews
     const { data: items, error: itemsError } = await supabase
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         .select(`
             *,
             spotify_items(id, name, artist, album, cover_url, spotify_url, duration_ms),
-            reviews(id, rating, text, is_public, created_at)
+            reviews(id, user_id, rating, text, is_public, created_at)
         `)
         .eq("journal_id", id)
         .order("sort_order", { ascending: true });
@@ -44,6 +46,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         return NextResponse.json({ error: "Internal server error" }, { status: 500 });
     }
 
+    for(const item of (items || []) as any[]){
+      if(item.reviews&&!item.reviews.is_public&&item.reviews.user_id!==currentUser?.id){item.reviews=null;item.review_id=null}
+    }
     return NextResponse.json({ ...journal, items: items || [] });
 }
 

@@ -535,7 +535,7 @@ export default function JournalDetailClient({ journal, currentUserId, annotation
                     <div className="bg-[#FFFBEb] rounded-xl p-6 max-w-sm w-full shadow-xl">
                         <h3 className="font-bold text-[#5C5537] text-lg mb-2">Delete journal?</h3>
                         <p className="text-sm text-[#6B6547] mb-5">
-                            This will also delete any reviews you wrote specifically for this journal. Reviews you compiled from your profile will not be affected.
+                            This removes {items.filter(i=>i.is_native_review&&i.review_id).length} journal posts, their conversations and reposts. Reviews added from your profile will stay.
                         </p>
                         <div className="flex gap-3">
                             <button

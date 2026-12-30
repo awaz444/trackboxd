@@ -1,3 +1,4 @@
+import {socialQuery} from "@/lib/social-server"
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -19,11 +20,11 @@ export async function generateMetadata({ params }: Props) {
 
     const { data: journal } = await supabase
         .from("journals")
-        .select("title, subtitle, users(name)")
+        .select("title, subtitle, users(name),user_id,is_public")
         .eq("id", id)
         .single();
 
-    if (!journal) return { title: "Journal not found - Trackboxd" };
+    if (!journal?.is_public || !await socialQuery(null,{op:"access",other:journal.user_id})) return { title: "Journal not found - Trackboxd" };
 
     const user = journal.users as any;
     return {
@@ -46,7 +47,7 @@ export default async function JournalDetailPage({ params }: Props) {
             journal_items(
                 id, track_id, review_id, is_native_review, sort_order, created_at, removed_from_source,
                 spotify_items(id, name, artist, album, cover_url, spotify_url),
-                reviews(id, rating, text, is_public, created_at, like_count)
+                reviews(id, user_id, rating, text, is_public, created_at, like_count)
             )
         `)
         .eq("id", id)
@@ -55,9 +56,12 @@ export default async function JournalDetailPage({ params }: Props) {
 
     if (error || !journal) notFound();
 
-    // Private journals are unlisted, not access-restricted: anyone with the
-    // direct link can view. They're simply omitted from profile listings.
+    if ((!journal.is_public && currentUser?.id!==journal.user_id) ||
+        !await socialQuery(currentUser?.id??null,{op:"access",other:journal.user_id})) notFound();
 
+    for(const item of (journal.journal_items || []) as any[]){
+      if(item.reviews&&!item.reviews.is_public&&item.reviews.user_id!==currentUser?.id){item.reviews=null;item.review_id=null}
+    }
     const journalUsername = (journal.users as any)?.name as string | null;
 
     // Fetch all public comments (annotations) for the tracks in this journal

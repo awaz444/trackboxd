@@ -1,19 +1,16 @@
+import Favourites from "@/components/profile/Favourites"
+import ProfileTabs from "@/components/profile/ProfileTabs"
+import {AccountMenu} from "@/components/social/Discussion"
 import React from "react";
 import { notFound } from "next/navigation";
 import { getServerUser } from "@/lib/supabase/get-server-user";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
-import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ProfileHeader from "@/components/profile/ProfileHeader";
-import ActivityCard from "@/components/profile/ActivityCard";
-import FavoriteTracks from "@/components/profile/FavoriteTracks";
 import FollowingSection from "@/components/profile/FollowingSection";
-import ProfilePrompts from "@/components/profile/ProfilePrompts";
 import { Heart, Star, MessageCircle, BookOpen, Plus } from "lucide-react";
 import Link from "next/link";
-import ProfileReviewCard from "@/components/profile/ProfileReviewCard";
-import ProfileAnnotationCard from "@/components/profile/ProfileAnnotationCard";
 import { ProfileJsonLd } from "@/components/seo/JsonLd";
 import JournalCard from "@/components/journals/JournalCard";
 import LikeSentence from "@/components/profile/LikeSentence";
@@ -150,13 +147,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     const canViewPrivateContent = isOwnProfile || (isPrivateProfile && initialIsFollowing);
     const shouldHideContent = isPrivateProfile && !canViewPrivateContent;
 
-    const reviews = (recentActivity || [])
-        .filter((a) => a && a.type === "review")
-        .slice(0, 5);
-    const annotations = (recentActivity || [])
-        .filter((a) => a && a.type === "annotation")
-        .slice(0, 5);
-
     return (
         <div className="min-h-screen bg-[#FFFBEb]">
             <ProfileJsonLd user={{ ...user, stats } as any} username={username} />
@@ -181,6 +171,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                     isPrivateProfile={isPrivateProfile}
                 />
 
+                <AccountMenu id={user.id}/>
                 {shouldHideContent ? (
                     // Private profile message
                     <div className="text-center py-16">
@@ -201,90 +192,12 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                     </div>
                 ) : (
                     <>
-                        {/* Favorite Tracks */}
-                        <FavoriteTracks
-                            tracks={favoriteTracks}
-                            isOwnProfile={isOwnProfile}
-                        />
-
-                        {/* Profile Prompts */}
-                        <ProfilePrompts
-                            username={username}
-                            isOwnProfile={isOwnProfile}
-                            initialResponses={profileData.promptResponses || []}
-                        />
-
-                        {/* Reviews & Annotations */}
-                        {(reviews.length > 0 || annotations.length > 0) && (
-                            <div className="mb-8">
-                                <h2 className="text-2xl font-bold text-[#5C5537] mb-6">
-                                    My recent reviews & annotations...
-                                </h2>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {/* Reviews Column */}
-                                    {reviews.length > 0 && (
-                                        <div>
-                                            <div className="flex items-center gap-2 mb-4">
-                                                <Star className="text-[#5C5537] w-5 h-5" />
-                                                <h3 className="font-bold text-[#5C5537]">
-                                                    Reviews
-                                                </h3>
-                                            </div>
-                                            <div className="space-y-3">
-                                                {reviews.map((a) => (
-                                                    <ProfileReviewCard 
-                                                        key={a.id} 
-                                                        review={a as any} 
-                                                    />
-                                                ))}
-                                            </div>
-                                            {stats.reviews > reviews.length && (
-                                                <Link
-                                                    href={`/profile/${username}/reviews`}
-                                                    className="inline-block mt-4 text-sm font-semibold text-[#5C5537] underline hover:text-[#3E3725]"
-                                                >
-                                                    View all {stats.reviews} reviews →
-                                                </Link>
-                                            )}
-                                        </div>
-                                    )}
-
-                                    {/* Annotations Column */}
-                                    {annotations.length > 0 && (
-                                        <div>
-                                            <div className="flex items-center gap-2 mb-4">
-                                                <MessageCircle className="text-[#5C5537] w-5 h-5" />
-                                                <h3 className="font-bold text-[#5C5537]">
-                                                    Annotations
-                                                </h3>
-                                            </div>
-                                            <div className="space-y-3">
-                                                {annotations.map((a) => (
-                                                    <ProfileAnnotationCard 
-                                                        key={a.id} 
-                                                        annotation={a as any} 
-                                                    />
-                                                ))}
-                                            </div>
-                                            {stats.annotations > annotations.length && (
-                                                <Link
-                                                    href={`/profile/${username}/annotations`}
-                                                    className="inline-block mt-4 text-sm font-semibold text-[#5C5537] underline hover:text-[#3E3725]"
-                                                >
-                                                    View all {stats.annotations} annotations →
-                                                </Link>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Likes */}
+                        <Favourites profile={user.id} own={isOwnProfile}/>
+                        <ProfileTabs id={user.id} username={user.name} likes={
                         <div className="mb-8">
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="text-2xl font-bold text-[#5C5537]">
-                                    My recent likes...
+                                    Recent likes
                                 </h2>
                                 {likesActivity && likesActivity.length > 0 && (
                                     <Link
@@ -307,14 +220,13 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                             </div>
                         </div>
 
-                        {/* Journals Section */}
-                        {(journals.length > 0 || isOwnProfile) && (
+                        } journals={journals.length===0&&!isOwnProfile?<p>No journals yet.</p>:(
                             <div className="mb-8">
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center gap-2">
                                         <BookOpen className="text-[#5C5537] w-5 h-5" />
                                         <h2 className="text-2xl font-bold text-[#5C5537]">
-                                            My journals...
+                                            Journals
                                         </h2>
                                     </div>
                                     {isOwnProfile && (
@@ -362,6 +274,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                             </div>
                         )}
 
+                        />
                         {/* Following Section */}
                         <FollowingSection
                             following={following}
