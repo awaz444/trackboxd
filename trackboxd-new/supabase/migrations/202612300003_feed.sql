@@ -19,7 +19,7 @@ create function post_json(e entries,v text) returns jsonb language sql stable se
 $$;
 
 create function public.timeline(v text,q jsonb) returns jsonb language plpgsql stable security definer set search_path=conversation,public as $$
-declare tab text:=q->>'tab'; cutoff timestamptz:=least(now(),coalesce((q->>'snapshot')::timestamptz,now()));
+declare tab text:=q->>'tab'; cutoff timestamptz:=least(clock_timestamp(),coalesce((q->>'snapshot')::timestamptz,clock_timestamp()));
  owner_id text:=q->>'profile'; result jsonb;
 begin
  if q?'post' then
