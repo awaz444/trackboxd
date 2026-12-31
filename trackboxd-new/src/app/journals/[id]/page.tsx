@@ -4,8 +4,6 @@ import { cookies } from "next/headers";
 import { createReader as createClient } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/get-server-user";
 import JournalDetailClient from "./JournalDetailClient";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +60,6 @@ export default async function JournalDetailPage({ params }: Props) {
     for(const item of (journal.journal_items || []) as any[]){
       if(item.reviews&&!item.reviews.is_public&&item.reviews.user_id!==currentUser?.id){item.reviews=null;item.review_id=null}
     }
-    const journalUsername = (journal.users as any)?.name as string | null;
 
     // Fetch all public comments (annotations) for the tracks in this journal
     // so the shared viewer can see the full conversation around each song.
@@ -104,15 +101,6 @@ export default async function JournalDetailPage({ params }: Props) {
 
     return (
         <div className="min-h-screen bg-[#FFFBEb]">
-            <div className="max-w-3xl mx-auto px-4 pt-6">
-                <Link
-                    href={journalUsername ? `/profile/${journalUsername}` : "/"}
-                    className="inline-flex items-center gap-1.5 text-sm text-[#6B6547] hover:text-[#5C5537] mb-2"
-                >
-                    <ArrowLeft className="w-4 h-4" />
-                    {journalUsername ? "Back to profile" : "Back home"}
-                </Link>
-            </div>
             <JournalDetailClient
                 journal={{
                     ...journal,

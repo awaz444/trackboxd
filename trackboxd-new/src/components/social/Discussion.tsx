@@ -416,6 +416,20 @@ export default function Discussion({
     if (full && thread && location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, [full, thread]);
+  function updateCommentLike(id: string, liked: boolean) {
+    load(
+      (current) =>
+        current && {
+          ...current,
+          comments: current.comments.map((r) =>
+            r.id === id && r.liked !== liked
+              ? { ...r, liked, likes: Math.max(0, r.likes + (liked ? 1 : -1)) }
+              : r,
+          ),
+        },
+    );
+  }
+
   const run: Action = async (op, args = {}) => {
     if (!user) {
       location.assign("/?auth=login");
@@ -424,6 +438,18 @@ export default function Discussion({
     if (busy) return false;
     wait(true);
     tell("");
+    const liked = args.enabled === true;
+    const pendingPost =
+      op === "likePost"
+        ? {
+            ...p,
+            liked,
+            like_count: Math.max(0, (p.like_count ?? 0) + (liked ? 1 : -1)),
+          }
+        : null;
+    const comment = op === "likeComment" ? String(args.comment) : null;
+    if (pendingPost) set(pendingPost);
+    if (comment) updateCommentLike(comment, liked);
     try {
       await social(op, { ...args, post });
       if (op === "report") {
@@ -436,12 +462,16 @@ export default function Discussion({
           set(next);
           onChange?.(next);
         }
-        if (full || pages.current) await read();
+        if (!pendingPost && (full || pages.current)) await read();
       } catch {
+        if (pendingPost) onChange?.(pendingPost);
         tell("Saved. Refresh to see the latest changes.");
       }
       return true;
     } catch (e) {
+      // Only a failed write should undo a tap. A failed refresh follows a saved write.
+      if (pendingPost) set(p);
+      if (comment) updateCommentLike(comment, !liked);
       tell((e as Error).message);
       return false;
     } finally {
