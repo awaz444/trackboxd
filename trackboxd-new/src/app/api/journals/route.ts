@@ -1,3 +1,4 @@
+import { createServiceClient } from "@/lib/supabase/public";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -95,6 +96,7 @@ export async function POST(req: NextRequest) {
             tracks = rawTracks;
 
             // Upsert all tracks into spotify_items
+            const catalogue = createServiceClient();
             for (const track of tracks) {
                 const itemData = {
                     id: track.id,
@@ -106,7 +108,8 @@ export async function POST(req: NextRequest) {
                     cover_url: track.album?.images?.[0]?.url ?? null,
                     spotify_url: track.external_urls?.spotify ?? null,
                 };
-                await supabase.from("spotify_items").upsert(itemData, { onConflict: "id", ignoreDuplicates: true });
+                const { error } = await catalogue.from("spotify_items").upsert(itemData, { onConflict: "id", ignoreDuplicates: true });
+                if (error) throw error;
             }
         }
 

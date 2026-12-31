@@ -1,3 +1,4 @@
+import { socialQuery } from "./social-server"
 import { createClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import { readFileSync } from 'fs'
@@ -48,6 +49,7 @@ export async function loadShareCardData(
   type: ShareCardType,
   id: string
 ): Promise<ShareCardData | null> {
+  if (!await socialQuery(null,{op:"feed",post:type+":"+id})) return null
   const cookieStore = cookies()
   const supabase = createClient(cookieStore)
 

@@ -7,7 +7,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import useUser from "@/hooks/useUser";
 import ReviewForm from "@/components/log/forms/ReviewForm";
-import ReviewThreads from "@/components/songs/ReviewThreads";
+import { Post } from "@/components/social/Post";
 import { spotifyToTrack } from "@/utils/trackConverters";
 import Link from "next/link";
 import MediaCard from "@/components/MediaCard";
@@ -76,14 +76,22 @@ const AlbumDetailClient = ({
     const [loading, setLoading] = useState(!initialAlbum);
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<"tracks" | "reviews">("tracks");
+    const { user } = useUser();
     const [reviews, setReviews] = useState<Review[]>([]);
+    useEffect(()=>{
+      if(!album||!user)return
+      const key="music/"+user.id
+      const current={id:album.id,name:album.name,artist:album.artists.map(a=>a.name).join(", "),album:album.name,coverArt:album.images[0]?.url,type:"album",release_date:""}
+      localStorage.setItem(key,JSON.stringify([current,...JSON.parse(localStorage.getItem(key)||"[]").filter((x:{id:string})=>x.id!==current.id)].slice(0,6)))
+    },[album,user?.id])
+
     const [loadingReviews, setLoadingReviews] = useState(false);
     const [reviewsError, setReviewsError] = useState<string | null>(null);
     const [ratingDistribution, setRatingDistribution] = useState([
         0, 0, 0, 0, 0,
     ]);
 
-    const { user } = useUser();
+
     const [isLiked, setIsLiked] = useState(false);
     const [likeLoading, setLikeLoading] = useState(false);
     const [showReviewForm, setShowReviewForm] = useState(false);
@@ -413,12 +421,12 @@ const AlbumDetailClient = ({
                                 {albumStats.reviews}
                             </div>
                             <div className="text-xs text-[#6B6547] flex items-center justify-center">
-                                <Star className="w-3 h-3 mr-1" /> Reviews
+                                Reviews
                             </div>
                         </div>
                         <div className="text-center">
                             <div className="text-xl font-bold text-[#5C5537]">
-                                {albumStats.avgRating.toFixed(1)}
+                                <Star className="inline mr-1" size={16} fill="currentColor"/>{albumStats.avgRating.toFixed(2)}
                             </div>
                             <div className="text-xs text-[#6B6547]">
                                 Avg Rating
@@ -528,52 +536,10 @@ const AlbumDetailClient = ({
                                 </div>
                             )}
 
-                            <ReviewThreads
-                                reviews={reviews}
-                                renderEntry={(review, ctx) => (
-                                    <div className="py-3">
-                                        {ctx.index === 0 ? (
-                                            <div className="flex justify-between items-start min-h-[3.5rem]">
-                                                <div className="flex items-start gap-3">
-                                                    <img
-                                                        src={review.users.image_url || "/default-avatar.jpg"}
-                                                        alt={review.users.name}
-                                                        className="w-10 h-10 rounded-full mt-0.5"
-                                                        onError={(e) => {
-                                                            e.currentTarget.src = "/default-avatar.jpg";
-                                                        }}
-                                                    />
-                                                    <div>
-                                                        <div className="font-medium text-sm text-[#5C5537]">
-                                                            {review.users.name}
-                                                        </div>
-                                                        <div className="mt-1">
-                                                            <RatingStars rating={ctx.rating} />
-                                                        </div>
-                                                        {ctx.isThread && (
-                                                            <p className="mt-1 text-xs text-[#6B6547]">
-                                                                {ctx.count} reviews over time
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <p className="text-xs font-medium text-[#6B6547] mb-2">
-                                                Update {ctx.index}
-                                            </p>
-                                        )}
-                                        <p className="text-sm text-[#5C5537] mb-3 line-clamp-2">
-                                            {review.text}
-                                        </p>
-                                        <div className="flex justify-between items-center text-xs">
-                                            <span className="text-[#6B6547]">
-                                                {formatDate(review.created_at)}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-                            />
+                            {album && reviews.map(entry => (
+                                <Post key={entry.id} post={{ ...entry, kind:"review",user:entry.users,href:"/albums/"+album.id,
+                                track:{name:album.name,artist:album.artists.map(a=>a.name).join(", "),cover_url:album.images[0]?.url||null} }} />
+                            ))}
                         </div>
                     )}
 
@@ -585,9 +551,6 @@ const AlbumDetailClient = ({
                             <div className="bg-[#FFFBEb] rounded-lg p-6 w-full max-w-2xl shadow-lg relative z-10">
                                 <ReviewForm
                                     onClose={() => setShowReviewForm(false)}
-                                    lockedRating={
-                                        user ? reviews.find((r) => r.users.id === user.id)?.rating : undefined
-                                    }
                                     initialAlbum={{
                                         id: album.id,
                                         name: album.name,

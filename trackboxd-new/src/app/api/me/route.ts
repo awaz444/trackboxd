@@ -19,7 +19,7 @@ export async function GET() {
     // Get user profile from public.users table
     const { data: userProfile, error } = await supabase
       .from("users")
-      .select("*")
+      .select("id,name,image_url,spotify_url,country,created_at,updated_at,last_login")
       .eq("id", user.id)
       .single();
 
@@ -41,7 +41,7 @@ export async function GET() {
     // Return user profile data
     return NextResponse.json({
       id: userProfile.id,
-      email: userProfile.email,
+      email: user.email,
       name: userProfile.name,
       image_url: userProfile.image_url,
       spotify_url: userProfile.spotify_url,

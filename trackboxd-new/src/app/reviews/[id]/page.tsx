@@ -1,89 +1,34 @@
-import { createPublicClient } from '@/lib/supabase/public';
-import { cache } from 'react';
-import { notFound } from 'next/navigation'
-import { Metadata } from 'next'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
-import RatingStars from '@/components/RatingStars'
-import Footer from '@/components/Footer'
-import LikeButton from '@/components/share/LikeButton'
-import ShareButton from '@/components/share/ShareButton'
-import { VipBadge } from '@/components/VipBadge'
-import { SITE_URL } from '@/lib/site';
-import SignupPrompt from '@/components/SignupPrompt'
+import { cache } from "react";
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
+import { socialQuery } from "@/lib/social-server";
+import { getServerUser } from "@/lib/supabase/get-server-user";
+import Discussion, { Entry } from "@/components/social/Discussion";
+import { Post } from "@/components/social/Post";
+export const dynamic = "force-dynamic";
+type PageProps = { params: { id: string } };
+const getPost = cache(
+  async (id: string, viewer: string | null): Promise<Entry | null> =>
+    socialQuery(viewer, { op: "feed", post: "review:" + id }),
+);
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const review = await getPost(params.id, null);
+  if (!review) return { title: "Review not found" };
 
-// Public review pages are the same for every visitor — serve from the ISR cache
-// so crawlers get a fast response instead of a cold render each time.
-export const revalidate = 86400; // 1 day; writes call revalidateItemPages()
-
-// Prerender the most recent public reviews; older ones render on demand.
-export async function generateStaticParams() {
-  try {
-    const supabase = createPublicClient();
-    const { data } = await supabase
-      .from('reviews')
-      .select('id')
-      .eq('is_public', true)
-      .order('created_at', { ascending: false })
-      .limit(50);
-    return (data || []).map((r) => ({ id: r.id as string }));
-  } catch {
-    return [];
-  }
-}
-
-
-interface PageProps {
-  params: { id: string }
-}
-
-function formatTimeAgo(dateString: string): string {
-  const date = new Date(dateString)
-  const now = new Date()
-  const secondsAgo = Math.floor((now.getTime() - date.getTime()) / 1000)
-  if (secondsAgo < 60) return `${secondsAgo}s ago`
-  const minutesAgo = Math.floor(secondsAgo / 60)
-  if (minutesAgo < 60) return `${minutesAgo}m ago`
-  const hoursAgo = Math.floor(minutesAgo / 60)
-  if (hoursAgo < 24) return `${hoursAgo}h ago`
-  const daysAgo = Math.floor(hoursAgo / 24)
-  if (daysAgo < 30) return `${daysAgo}d ago`
-  return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-}
-
-// generateMetadata and the page both need this; cache() runs it once per render.
-const getReview = cache(loadReview);
-
-async function loadReview(id: string) {
-  const supabase = createPublicClient();
-  const { data, error } = await supabase
-    .from('reviews')
-    .select(`
-      id, rating, text, created_at, is_public, item_id, like_count,
-      users:user_id (id, name, image_url),
-      spotify_items!reviews_item_id_fkey (id, name, artist, album, cover_url, type)
-    `)
-    .eq('id', id)
-    .eq('is_public', true)
-    .single()
-  if (error || !data) return null
-  return data as any
-}
-
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const review = await getReview(params.id)
-  if (!review) return { title: 'Review not found' }
-
-  const trackName = review.spotify_items?.name ?? 'Unknown Track'
-  const username = review.users?.name ?? 'Someone'
-  const rating = review.rating
-  const title = `${username}'s ${rating}/5 review of ${trackName}`
+  const trackName = review.track?.name ?? "Unknown Track";
+  const username = review.user?.name ?? "Someone";
+  const rating = review.rating;
+  const title = `${username}'s ${rating}/5 review of ${trackName}`;
   const description = review.text
     ? review.text.slice(0, 160)
-    : `${username} rated ${trackName} ${rating} out of 5 on Trackboxd.`
-  const baseUrl = SITE_URL
-  const pageUrl = `${baseUrl}/reviews/${params.id}`
-  const ogImage = `${baseUrl}/api/share/og?type=review&id=${params.id}`
+    : `${username} rated ${trackName} ${rating} out of 5 on Trackboxd.`;
+  const baseUrl = SITE_URL;
+  const pageUrl = `${baseUrl}/reviews/${params.id}`;
+  const ogImage = `${baseUrl}/api/share/og?type=review&id=${params.id}`;
 
   return {
     title,
@@ -96,156 +41,24 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       images: [{ url: ogImage, width: 1200, height: 630 }],
     },
     twitter: {
-      card: 'summary_large_image',
+      card: "summary_large_image",
       title,
       description,
       images: [ogImage],
     },
-  }
+  };
 }
 
-export default async function ReviewPage({ params }: PageProps) {
-  // No server-side user lookup: reading cookies here would make the page
-  // render on every request. LikeButton gets the user in the browser.
-  const review = await getReview(params.id)
-
-  if (!review) notFound()
-
-  const trackName = review.spotify_items?.name ?? 'Unknown Track'
-  const artistName = review.spotify_items?.artist ?? 'Unknown Artist'
-  const albumName = review.spotify_items?.album ?? ''
-  const coverUrl: string = review.spotify_items?.cover_url ?? ''
-  const username: string = review.users?.name ?? 'Anonymous'
-  const avatarUrl: string = review.users?.image_url ?? '/default-avatar.jpg'
-  const timeAgo = formatTimeAgo(review.created_at)
-  const rating: number = review.rating
-
+export default async function Page({ params }: PageProps) {
+  const user = await getServerUser();
+  const p = await getPost(params.id, user?.id ?? null);
+  if (!p) notFound();
   return (
-    <div className="min-h-screen bg-[#FFFBEb]">
-      <main className="max-w-2xl mx-auto px-4 py-8">
-        {/* Back link */}
-        <Link
-          href={review.spotify_items?.type === 'album' ? `/albums/${review.item_id}` : `/songs/${review.item_id}`}
-          className="inline-flex items-center gap-1.5 text-sm text-[#6B6547] hover:text-[#5C5537] transition-colors mb-6"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          {trackName}
-        </Link>
-
-        {/* Featured review card */}
-        <div className="py-2">
-          {/* Track header */}
-          <div className="flex gap-4 items-start mb-5">
-            {coverUrl && (
-              <img
-                src={coverUrl}
-                alt={trackName}
-                className="w-20 h-20 rounded-xl object-cover flex-shrink-0"
-              />
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="text-[#5C5537]/45 text-xs uppercase tracking-widest mb-1">Review</p>
-              <h1 className="text-[#5C5537] font-bold text-xl leading-tight">{trackName}</h1>
-              <p className="text-[#5C5537]/65 text-sm mt-0.5">{artistName}</p>
-              {albumName && <p className="text-[#5C5537]/45 text-xs italic mt-0.5">{albumName}</p>}
-              <div className="mt-2">
-                <RatingStars rating={rating} />
-              </div>
-            </div>
-          </div>
-
-          {/* Review text */}
-          {review.text && (
-            <p className="text-[#5C5537] text-sm leading-relaxed mb-5">
-              {review.text}
-            </p>
-          )}
-
-          {/* Footer row */}
-          <div className={`flex items-center justify-between gap-4 ${review.text ? '' : 'pt-1'}`}>
-            <Link
-              href={`/profile/${encodeURIComponent(username)}`}
-              className="flex items-center gap-2 group min-w-0"
-            >
-              <img
-                src={avatarUrl}
-                alt={username}
-                className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                onError={undefined}
-              />
-                <div className="min-w-0">
-                  <p className="text-[#5C5537] text-sm font-medium group-hover:underline truncate flex items-center gap-1">
-                    @{username}
-                    <VipBadge username={username} />
-                  </p>
-                  <p className="text-[#6B6547] text-xs">{timeAgo}</p>
-                </div>
-              </Link>
-
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <LikeButton
-                  type="review"
-                  id={review.id}
-                  initialLikeCount={review.like_count}
-                  variant="light"
-                />
-                <ShareButton type="review" id={review.id} variant="light" />
-              </div>
-            </div>
-        </div>
-
-        <SignupPrompt
-          className="mt-6"
-          heading={`What did you think of ${trackName}?`}
-          body="Rate it, write your own review, or comment on the exact moment that got you. Free."
-          cta="Rate this — free account"
-        />
-
-        {/* Track + Author info cards */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4">
-          <Link
-            href={review.spotify_items?.type === 'album' ? `/albums/${review.item_id}` : `/songs/${review.item_id}`}
-            className="py-2 flex gap-3 items-center group"
-          >
-            {coverUrl && (
-              <img src={coverUrl} alt={trackName} className="w-14 h-14 rounded-lg object-cover flex-shrink-0" />
-            )}
-            <div className="min-w-0">
-              <p className="text-[#5C5537]/45 text-xs uppercase tracking-wide mb-1">
-                {review.spotify_items?.type === 'album' ? 'Album' : 'Track'}
-              </p>
-              <p className="font-semibold text-[#5C5537] text-sm truncate">{trackName}</p>
-              <p className="text-[#6B6547] text-xs truncate">{artistName}</p>
-              <p className="text-[#5C5537]/40 text-xs mt-1 group-hover:text-[#5C5537]/60 transition-colors">
-                View on Trackboxd →
-              </p>
-            </div>
-          </Link>
-
-          <Link
-            href={`/profile/${encodeURIComponent(username)}`}
-            className="py-2 flex gap-3 items-center group"
-          >
-            <img
-              src={avatarUrl}
-              alt={username}
-              className="w-14 h-14 rounded-full object-cover flex-shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="text-[#5C5537]/45 text-xs uppercase tracking-wide mb-1">Reviewer</p>
-              <p className="font-semibold text-[#5C5537] text-sm truncate flex items-center gap-1">
-                @{username}
-                <VipBadge username={username} />
-              </p>
-              <p className="text-[#5C5537]/40 text-xs mt-1 group-hover:text-[#5C5537]/60 transition-colors">
-                View profile →
-              </p>
-            </div>
-          </Link>
-        </div>
-      </main>
-
-      <Footer variant="light" />
-    </div>
-  )
+    <main className="max-w-2xl mx-auto p-5 pb-24">
+      <Link className="text-sm" href={p.href}>
+        ← {p.track.name}
+      </Link>
+      {p.text?.trim() ? <Discussion entry={p} full /> : <Post post={p} full />}
+    </main>
+  );
 }

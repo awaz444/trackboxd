@@ -208,7 +208,7 @@ const JournalTrackRow: React.FC<JournalTrackRowProps> = ({
                     <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <RatingStars rating={localReview.rating} showNumber={false} />
-                            <span className="text-sm font-bold text-[#5C5537]">{localReview.rating.toFixed(1)}</span>
+
                         </div>
                         <div className="flex items-center gap-3">
                             {isOwner && (
@@ -240,7 +240,7 @@ const JournalTrackRow: React.FC<JournalTrackRowProps> = ({
                         </div>
                     </div>
                     {localReview.text && (
-                        <p className="text-[15px] text-[#3E3725] leading-relaxed whitespace-pre-wrap mt-2">{localReview.text}</p>
+                        <Link href={"/reviews/"+localReview.id} className="block leading-relaxed whitespace-pre-wrap mt-2">{localReview.text}<span className="block text-sm underline mt-2">View conversation</span></Link>
                     )}
                 </div>
             )}

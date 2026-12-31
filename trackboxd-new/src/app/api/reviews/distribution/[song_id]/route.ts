@@ -20,23 +20,9 @@ export async function GET(
     const cookieStore = cookies();
     const supabase = createClient(cookieStore);
 
-    // Query to get count of reviews for each rating (1-5)
-    const { data, error } = await supabase
-      .from('reviews')
-      .select('user_id, rating')
-      .eq('item_id', songId)
-      .eq('is_public', true);
-
+    const { data, error } = await supabase.rpc("public_votes", { item: songId });
     if (error) throw error;
-
-    // A person can write several reviews of one item but has one rating:
-    // count each person once.
-    const seenUsers = new Set<string>();
-    const votes = (data || []).filter((row: any) => {
-      if (seenUsers.has(row.user_id)) return false;
-      seenUsers.add(row.user_id);
-      return true;
-    });
+    const votes: {rating:number}[] = data || [];
 
     // Initialize a distribution object with all possible ratings
     const distribution: Record<number, number> = {
@@ -53,7 +39,7 @@ export async function GET(
       if (rating % 1 === 0.5) {
         const lower = Math.floor(rating);
         const upper = Math.ceil(rating);
-        if (lower >= 1) distribution[lower] += 0.5;
+        distribution[Math.max(1, lower)] += 0.5;
         if (upper <= 5) distribution[upper] += 0.5;
       } else if (distribution[rating] !== undefined) {
         distribution[rating] += 1;

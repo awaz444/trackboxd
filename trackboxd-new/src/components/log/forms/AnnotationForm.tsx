@@ -207,6 +207,7 @@ const AnnotationForm: React.FC<AnnotationFormProps> = ({
 
       const annotationData = await response.json();
       if (!initialAnnotation) {
+        window.dispatchEvent(new Event("trackboxd:published"));
         track('annotation_created', { source: 'log_form' });
       }
 
@@ -309,7 +310,7 @@ const AnnotationForm: React.FC<AnnotationFormProps> = ({
               ) : (
                 <div className="text-center py-8 text-[#6B6547]">
                   <Music className="w-12 h-12 mx-auto mb-2" />
-                  <p>No results found for "{searchQuery}"</p>
+                  <p>No results found for “{searchQuery}”</p>
                 </div>
               )
             ) : (

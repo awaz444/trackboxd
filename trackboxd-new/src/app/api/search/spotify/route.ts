@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { searchTracksAndAlbums } from '@/lib/spotify';
+import { searchTracksAndAlbums, searchArtists } from '@/lib/spotify';
 
 export async function GET(request: Request) {
   try {
@@ -16,6 +16,7 @@ export async function GET(request: Request) {
       );
     }
 
+    if(searchParams.has("artists")) return NextResponse.json(await searchArtists(query));
     const results = await searchTracksAndAlbums(query, {
       trackLimit: trackLimit ? Number(trackLimit) : undefined,
       albumLimit: albumLimit ? Number(albumLimit) : undefined,

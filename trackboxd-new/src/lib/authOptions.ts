@@ -42,7 +42,7 @@ export const authOptions: NextAuthOptions = {
                     const supabaseAuth = createAuthClient();
                     const supabase = createClient(cookies());
                     
-                    console.log("Attempting to sign in with email:", credentials.email);
+
                     
                     // Sign in with Supabase Auth using service role
                     const { data, error } = await supabaseAuth.auth.signInWithPassword({
@@ -65,7 +65,7 @@ export const authOptions: NextAuthOptions = {
                     // Get user profile from public.users table using regular client
                     const { data: userProfile, error: profileError } = await supabase
                         .from("users")
-                        .select("*")
+                        .select("name,image_url")
                         .eq("id", data.user.id)
                         .single();
 

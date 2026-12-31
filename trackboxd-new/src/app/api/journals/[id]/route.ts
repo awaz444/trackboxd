@@ -1,3 +1,5 @@
+import {createReader} from "@/lib/supabase/server"
+import {socialQuery} from "@/lib/social-server"
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -13,7 +15,7 @@ async function getAuthUser(req: NextRequest, _supabase?: any, _body?: any) {
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
     const { id } = await params;
     const cookieStore = cookies();
-    const supabase = createClient(cookieStore);
+    const supabase = createReader(cookieStore);
 
     const { data: journal, error: journalError } = await supabase
         .from("journals")
@@ -25,8 +27,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         return NextResponse.json({ error: "Journal not found" }, { status: 404 });
     }
 
-    // Private journals are unlisted, not access-controlled: anyone with the
-    // direct link can view, but they're omitted from profile/listing queries.
+    const currentUser=await getAuthUser(req);
+    if ((!journal.is_public && currentUser?.id!==journal.user_id) ||
+        !await socialQuery(currentUser?.id??null,{op:"access",other:journal.user_id})) return NextResponse.json({error:"Journal not found"},{status:404});
 
     // Fetch items with track metadata and reviews
     const { data: items, error: itemsError } = await supabase
@@ -34,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         .select(`
             *,
             spotify_items(id, name, artist, album, cover_url, spotify_url, duration_ms),
-            reviews(id, rating, text, is_public, created_at)
+            reviews(id, user_id, rating, text, is_public, created_at)
         `)
         .eq("journal_id", id)
         .order("sort_order", { ascending: true });
@@ -44,6 +47,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         return NextResponse.json({ error: "Internal server error" }, { status: 500 });
     }
 
+    for(const item of (items || []) as any[]){
+      if(item.reviews&&!item.reviews.is_public&&item.reviews.user_id!==currentUser?.id){item.reviews=null;item.review_id=null}
+    }
     return NextResponse.json({ ...journal, items: items || [] });
 }
 
@@ -87,28 +93,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         return NextResponse.json({ error: "Internal server error" }, { status: 500 });
     }
 
-    // Sync privacy on native reviews when is_public changes
-    if (isPublic !== undefined && isPublic !== journal.is_public) {
-        await supabase.rpc
-            ? null // fallback to manual query
-            : null;
-
-        const { data: nativeItems } = await supabase
-            .from("journal_items")
-            .select("review_id")
-            .eq("journal_id", id)
-            .eq("is_native_review", true)
-            .not("review_id", "is", null);
-
-        if (nativeItems && nativeItems.length > 0) {
-            const reviewIds = nativeItems.map((i: any) => i.review_id);
-            await supabase
-                .from("reviews")
-                .update({ is_public: isPublic })
-                .in("id", reviewIds);
-        }
-    }
-
     return NextResponse.json(updated);
 }
 
@@ -133,20 +117,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     if (!journal) return NextResponse.json({ error: "Journal not found" }, { status: 404 });
     if (journal.user_id !== authUser.id) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
 
-    // Delete native reviews first
-    const { data: nativeItems } = await supabase
-        .from("journal_items")
-        .select("review_id")
-        .eq("journal_id", id)
-        .eq("is_native_review", true)
-        .not("review_id", "is", null);
-
-    if (nativeItems && nativeItems.length > 0) {
-        const reviewIds = nativeItems.map((i: any) => i.review_id);
-        await supabase.from("reviews").delete().in("id", reviewIds);
-    }
-
-    // journal_items deleted via CASCADE
+    // Native review cleanup is part of the same database transaction.
     const { error } = await supabase.from("journals").delete().eq("id", id);
     if (error) {
         console.error("Journal delete error:", error);

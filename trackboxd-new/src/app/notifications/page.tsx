@@ -10,7 +10,8 @@ import { RowListSkeleton } from "@/components/ui/skeleton";
 
 interface Notification {
   id: string;
-  type: "like" | "follow" | "comment" | "new_content";
+  type: "like" | "follow" | "comment" | "likeComment" | "repost";
+  href?:string; count:number;
   source_id: string;
   target_id?: string;
   is_read: boolean;
@@ -81,8 +82,8 @@ const NotificationsPage = () => {
     // Navigate based on type
     if (notification.type === "follow" && notification.source_user) {
       router.push(`/profile/${encodeURIComponent(notification.source_user.name)}`);
-    } else if (notification.type === "like") {
-      router.push(`/profile/${encodeURIComponent(user!.name)}`);
+    } else if (notification.href) {
+      router.push(notification.href);
     }
   };
 
@@ -134,7 +135,7 @@ const NotificationsPage = () => {
         <div className="max-w-5xl mx-auto px-4 py-8 text-center">
           <p className="text-lg mb-4 text-[#5C5537]">Please log in to view notifications</p>
           <Link 
-            href="/login" 
+            href="/?auth=login"
             className="bg-[#5C5537] text-white px-4 py-2 rounded-full hover:bg-[#3E3725]"
           >
             Log in
@@ -225,7 +226,7 @@ const NotificationsPage = () => {
                       className="w-6 h-6 rounded-full object-cover"
                     />
                     <span className={`font-semibold text-[#5C5537]`}>
-                      {notification.source_user?.name || "Someone"}
+                      {notification.source_user?.name || "Someone"}{notification.count>1?" and "+(notification.count-1)+" others":""}
                     </span>
                     <span className={"text-sm text-[#6B6547]"}>
                       {formatTimeAgo(notification.created_at)}
@@ -233,17 +234,7 @@ const NotificationsPage = () => {
                   </div>
                   
                   <p className={`text-sm text-[#5C5537] ${notification.is_read ? "" : "font-semibold"}`}>
-                    {notification.type === 'like' && notification.details ? (
-                      <>
-                        liked your {notification.details.type}, "{notification.details.text.substring(0, 30)}{notification.details.text.length > 30 ? '...' : ''}" of {notification.details.itemName}
-                      </>
-                    ) : notification.type === 'like' ? (
-                      "liked your content"
-                    ) : notification.type === 'follow' ? (
-                      "started following you"
-                    ) : (
-                      "commented on your post"
-                    )}
+                    {{like:"liked your post",likeComment:"liked your comment",repost:"reposted your post",follow:"started following you",comment:"replied to you"}[notification.type]}
                   </p>
                 </div>
               </div>

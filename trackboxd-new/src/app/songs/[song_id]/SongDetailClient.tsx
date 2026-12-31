@@ -10,7 +10,7 @@ import Footer from "@/components/Footer";
 import useUser from "@/hooks/useUser";
 import SignupPrompt from "@/components/SignupPrompt";
 import ReviewForm from "@/components/log/forms/ReviewForm";
-import ReviewThreads from "@/components/songs/ReviewThreads";
+import { Post } from "@/components/social/Post";
 import AnnotationForm from "@/components/log/forms/AnnotationForm";
 import { spotifyToTrack } from "@/utils/trackConverters";
 import MediaCard from "@/components/MediaCard";
@@ -90,7 +90,15 @@ const SongDetailClient = ({
         0, 0, 0, 0, 0,
     ]);
 
+    const { user } = useUser();
     const [reviews, setReviews] = useState<Review[]>(initialReviews ?? []);
+    useEffect(()=>{
+      if(!track||!user)return
+      const key="music/"+user.id
+      const current={id:track.id,name:track.name,artist:track.artists.map(a=>a.name).join(", "),album:track.album.name,coverArt:track.album.images[0]?.url,type:"track",release_date:""}
+      localStorage.setItem(key,JSON.stringify([current,...JSON.parse(localStorage.getItem(key)||"[]").filter((x:{id:string})=>x.id!==current.id)].slice(0,6)))
+    },[track,user?.id])
+
     const [annotations, setAnnotations] = useState<Annotation[]>(initialAnnotations ?? []);
     const [loadingReviews, setLoadingReviews] = useState(false);
     const [loadingAnnotations, setLoadingAnnotations] = useState(false);
@@ -99,7 +107,7 @@ const SongDetailClient = ({
         null
     );
 
-    const { user } = useUser();
+
     const [isLiked, setIsLiked] = useState(false);
     const [likeLoading, setLikeLoading] = useState(false);
     const [showReviewForm, setShowReviewForm] = useState(false);
@@ -113,180 +121,6 @@ const SongDetailClient = ({
             .then((data) => setSimilarTracks(data || []))
             .catch(console.error);
     }, [params.song_id]);
-
-    const [reviewLikes, setReviewLikes] = useState<Record<string, boolean>>({});
-    const [reviewLikeCounts, setReviewLikeCounts] = useState<
-        Record<string, number>
-    >({});
-    const [reviewLoading, setReviewLoading] = useState<Record<string, boolean>>(
-        {}
-    );
-
-    // State for annotation likes
-    const [annotationLikes, setAnnotationLikes] = useState<
-        Record<string, boolean>
-    >({});
-    const [annotationLikeCounts, setAnnotationLikeCounts] = useState<
-        Record<string, number>
-    >({});
-    const [annotationLoading, setAnnotationLoading] = useState<
-        Record<string, boolean>
-    >({});
-
-    // Fetch like status for reviews
-    useEffect(() => {
-        if (!user || reviews.length === 0) return;
-
-        const fetchReviewLikes = async () => {
-            const newLikes: Record<string, boolean> = {};
-            const newCounts: Record<string, number> = {};
-
-            for (const review of reviews) {
-                try {
-                    const res = await fetch(
-                        `/api/likes/review?userId=${user.id}&reviewId=${review.id}`
-                    );
-                    if (res.ok) {
-                        const data = await res.json();
-                        newLikes[review.id] = data.isLiked;
-                        newCounts[review.id] = review.like_count;
-                    }
-                } catch (error) {
-                    console.error("Failed to fetch review like status", error);
-                    newLikes[review.id] = false;
-                    newCounts[review.id] = review.like_count;
-                }
-            }
-
-            setReviewLikes(newLikes);
-            setReviewLikeCounts(newCounts);
-        };
-
-        fetchReviewLikes();
-    }, [user, reviews]);
-
-    // Fetch like status for annotations
-    useEffect(() => {
-        if (!user || annotations.length === 0) return;
-
-        const fetchAnnotationLikes = async () => {
-            const newLikes: Record<string, boolean> = {};
-            const newCounts: Record<string, number> = {};
-
-            for (const annotation of annotations) {
-                try {
-                    const res = await fetch(
-                        `/api/likes/annotation?userId=${user.id}&annotationId=${annotation.id}`
-                    );
-                    if (res.ok) {
-                        const data = await res.json();
-                        newLikes[annotation.id] = data.isLiked;
-                        newCounts[annotation.id] = annotation.like_count;
-                    }
-                } catch (error) {
-                    console.error(
-                        "Failed to fetch annotation like status",
-                        error
-                    );
-                    newLikes[annotation.id] = false;
-                    newCounts[annotation.id] = annotation.like_count;
-                }
-            }
-
-            setAnnotationLikes(newLikes);
-            setAnnotationLikeCounts(newCounts);
-        };
-
-        fetchAnnotationLikes();
-    }, [user, annotations]);
-
-    const handleReviewLikeClick = async (reviewId: string) => {
-        if (!user || reviewLoading[reviewId]) return;
-
-        setReviewLoading((prev) => ({ ...prev, [reviewId]: true }));
-        const newIsLiked = !reviewLikes[reviewId];
-        const newCount = newIsLiked
-            ? (reviewLikeCounts[reviewId] || 0) + 1
-            : Math.max(0, (reviewLikeCounts[reviewId] || 0) - 1);
-
-        // Optimistic update
-        setReviewLikes((prev) => ({ ...prev, [reviewId]: newIsLiked }));
-        setReviewLikeCounts((prev) => ({ ...prev, [reviewId]: newCount }));
-
-        try {
-            const response = await fetch("/api/likes/review", {
-                method: newIsLiked ? "POST" : "DELETE",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    userId: user.id,
-                    reviewId: reviewId,
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to update review like");
-            }
-        } catch (error) {
-            console.error("Review like operation failed:", error);
-            // Revert optimistic update
-            setReviewLikes((prev) => ({ ...prev, [reviewId]: !newIsLiked }));
-            setReviewLikeCounts((prev) => ({
-                ...prev,
-                [reviewId]: reviewLikeCounts[reviewId],
-            }));
-        } finally {
-            setReviewLoading((prev) => ({ ...prev, [reviewId]: false }));
-        }
-    };
-
-    // Handle annotation like click
-    const handleAnnotationLikeClick = async (annotationId: string) => {
-        if (!user || annotationLoading[annotationId]) return;
-
-        setAnnotationLoading((prev) => ({ ...prev, [annotationId]: true }));
-        const newIsLiked = !annotationLikes[annotationId];
-        const newCount = newIsLiked
-            ? (annotationLikeCounts[annotationId] || 0) + 1
-            : Math.max(0, (annotationLikeCounts[annotationId] || 0) - 1);
-
-        // Optimistic update
-        setAnnotationLikes((prev) => ({ ...prev, [annotationId]: newIsLiked }));
-        setAnnotationLikeCounts((prev) => ({
-            ...prev,
-            [annotationId]: newCount,
-        }));
-
-        try {
-            const response = await fetch("/api/likes/annotation", {
-                method: newIsLiked ? "POST" : "DELETE",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    userId: user.id,
-                    annotationId: annotationId,
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to update annotation like");
-            }
-        } catch (error) {
-            console.error("Annotation like operation failed:", error);
-            // Revert optimistic update
-            setAnnotationLikes((prev) => ({
-                ...prev,
-                [annotationId]: !newIsLiked,
-            }));
-            setAnnotationLikeCounts((prev) => ({
-                ...prev,
-                [annotationId]: annotationLikeCounts[annotationId],
-            }));
-        } finally {
-            setAnnotationLoading((prev) => ({
-                ...prev,
-                [annotationId]: false,
-            }));
-        }
-    };
 
     // Fetch like status
     useEffect(() => {
@@ -654,7 +488,7 @@ const SongDetailClient = ({
                                 {trackStats.reviews}
                             </div>
                             <div className="text-xs text-[#6B6547] flex items-center justify-center">
-                                <Star className="w-3 h-3 mr-1" /> Reviews
+                                Reviews
                             </div>
                         </div>
                         <div className="text-center">
@@ -668,7 +502,7 @@ const SongDetailClient = ({
                         </div>
                         <div className="text-center">
                             <div className="text-xl font-bold text-[#5C5537]">
-                                {trackStats.avgRating.toFixed(1)}
+                                <Star className="inline mr-1" size={16} fill="currentColor"/>{trackStats.avgRating.toFixed(2)}
                             </div>
                             <div className="text-xs text-[#6B6547]">
                                 Avg Rating
@@ -735,82 +569,10 @@ const SongDetailClient = ({
                             {loadingReviews && reviews.length === 0 && (
                                 <ReviewListSkeleton cover={false} />
                             )}
-                            <ReviewThreads
-                                reviews={reviews}
-                                renderEntry={(review, ctx) => (
-                                    <article
-                                        itemScope={ctx.index === 0}
-                                        itemType={ctx.index === 0 ? "https://schema.org/Review" : undefined}
-                                        className="py-3"
-                                    >
-                                        <header className="flex justify-between items-start min-h-[3.5rem]">
-                                            {ctx.index === 0 ? (
-                                                <div className="flex items-start gap-3">
-                                                    <img
-                                                        src={review.users.image_url || "/default-avatar.jpg"}
-                                                        alt={review.users.name}
-                                                        className="w-10 h-10 rounded-full mt-0.5"
-                                                        onError={(e) => {
-                                                            e.currentTarget.src = "/default-avatar.jpg";
-                                                        }}
-                                                    />
-                                                    <div>
-                                                        <span itemProp="author" itemScope itemType="https://schema.org/Person">
-                                                            <span itemProp="name" className="font-medium text-sm text-[#5C5537]">
-                                                                {review.users.name}
-                                                            </span>
-                                                        </span>
-                                                        <div itemProp="reviewRating" itemScope itemType="https://schema.org/Rating">
-                                                            <meta itemProp="ratingValue" content={String(ctx.rating)} />
-                                                            <meta itemProp="bestRating" content="5" />
-                                                            <div className="mt-1"><RatingStars rating={ctx.rating} /></div>
-                                                        </div>
-                                                        {ctx.isThread && (
-                                                            <p className="mt-1 text-xs text-[#6B6547]">
-                                                                {ctx.count} reviews over time
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-xs font-medium text-[#6B6547]">
-                                                    Update {ctx.index}
-                                                </span>
-                                            )}
-                                            <button
-                                                onClick={() => handleReviewLikeClick(review.id)}
-                                                disabled={reviewLoading[review.id]}
-                                                className={`group flex items-center space-x-1 focus:outline-none cursor-pointer ${reviewLoading[review.id] ? pendingClass : ""}`}
-                                            >
-                                                <Heart
-                                                    className={`w-4 h-4 transition-all duration-200 ${
-                                                        reviewLikes[review.id]
-                                                            ? "text-[#5C5537] fill-[#5C5537]"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                />
-                                                <span
-                                                    className={`text-sm transition-colors duration-200 ${
-                                                        reviewLikes[review.id]
-                                                            ? "text-[#5C5537] font-medium"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                >
-                                                    {reviewLikeCounts[review.id] ?? review.like_count}
-                                                </span>
-                                            </button>
-                                        </header>
-                                        <p itemProp={ctx.index === 0 ? "reviewBody" : undefined} className="text-sm text-[#5C5537] mb-3 line-clamp-2">
-                                            {review.text}
-                                        </p>
-                                        <footer className="flex justify-between items-center text-xs">
-                                            <time dateTime={review.created_at} className="text-[#6B6547]">
-                                                {formatDate(review.created_at)}
-                                            </time>
-                                        </footer>
-                                    </article>
-                                )}
-                            />
+                            {track && reviews.map(entry => (
+                                <Post key={entry.id} post={{ ...entry, kind:"review",user:entry.users,href:"/songs/"+track.id,
+                                track:{name:track.name,artist:track.artists.map(a=>a.name).join(", "),cover_url:track.album.images[0]?.url||null} }} />
+                            ))}
                         </div>
                     )}
 
@@ -819,85 +581,10 @@ const SongDetailClient = ({
                             {loadingAnnotations && annotations.length === 0 && (
                                 <ReviewListSkeleton cover={false} />
                             )}
-                            {annotations.map((annotation) => {
-                                const minutes = Math.floor(annotation.timestamp / 60);
-                                const seconds = Math.floor(annotation.timestamp % 60);
-                                const timestampStr = `${minutes}:${seconds.toString().padStart(2, "0")}`;
-
-                                return (
-                                    <article
-                                        key={annotation.id}
-                                        itemScope
-                                        itemType="https://schema.org/Comment"
-                                        className="py-3"
-                                    >
-                                        {/* Timestamp reference — keeps lyric position and annotation body together for LLM crawlers */}
-                                        <blockquote
-                                            itemProp="about"
-                                            cite={`${SITE_URL}/songs/${params.song_id}`}
-                                            className="border-l-2 border-[#5C5537]/30 pl-3 mb-3"
-                                        >
-                                            <div className="flex items-center gap-2">
-                                                <img
-                                                    src={annotation.users.image_url || "/default-avatar.jpg"}
-                                                    alt={annotation.users.name}
-                                                    className="w-8 h-8 rounded-full"
-                                                    onError={(e) => { e.currentTarget.src = "/default-avatar.jpg"; }}
-                                                />
-                                                <span itemProp="author" itemScope itemType="https://schema.org/Person">
-                                                    <a
-                                                        itemProp="url"
-                                                        href={`/profile/${encodeURIComponent(annotation.users.name)}`}
-                                                        className="font-medium text-sm text-[#5C5537] hover:underline"
-                                                    >
-                                                        <span itemProp="name">{annotation.users.name}</span>
-                                                    </a>
-                                                </span>
-                                                <time
-                                                    dateTime={`PT${Math.floor(annotation.timestamp)}S`}
-                                                    className="text-xs text-[#6B6547]"
-                                                >
-                                                    at {timestampStr}
-                                                </time>
-                                            </div>
-                                        </blockquote>
-
-                                        <aside itemProp="text">
-                                            <p className="text-sm text-[#5C5537] mb-3">
-                                                {annotation.text}
-                                            </p>
-                                        </aside>
-
-                                        <footer className="flex justify-between items-center text-xs">
-                                            <time dateTime={annotation.created_at} className="text-[#6B6547]">
-                                                {formatDate(annotation.created_at)}
-                                            </time>
-                                            <button
-                                                onClick={() => handleAnnotationLikeClick(annotation.id)}
-                                                disabled={annotationLoading[annotation.id]}
-                                                className={`group flex items-center space-x-1 focus:outline-none cursor-pointer ${annotationLoading[annotation.id] ? pendingClass : ""}`}
-                                            >
-                                                <Heart
-                                                    className={`w-4 h-4 transition-all duration-200 ${
-                                                        annotationLikes[annotation.id]
-                                                            ? "text-[#5C5537] fill-[#5C5537]"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                />
-                                                <span
-                                                    className={`text-sm transition-colors duration-200 ${
-                                                        annotationLikes[annotation.id]
-                                                            ? "text-[#5C5537] font-medium"
-                                                            : "text-[#6B6547] group-hover:text-[#5C5537]"
-                                                    }`}
-                                                >
-                                                    {annotationLikeCounts[annotation.id] ?? annotation.like_count}
-                                                </span>
-                                            </button>
-                                        </footer>
-                                    </article>
-                                );
-                            })}
+                            {track && annotations.map(entry => (
+                                <Post key={entry.id} post={{ ...entry, kind:"annotation",user:entry.users,href:"/songs/"+track.id,
+                                track:{name:track.name,artist:track.artists.map(a=>a.name).join(", "),cover_url:track.album.images[0]?.url||null} }} />
+                            ))}
                         </div>
                     )}
 
@@ -909,9 +596,6 @@ const SongDetailClient = ({
                             <div className="bg-[#FFFBEb] rounded-lg p-6 w-full max-w-2xl shadow-lg relative z-10">
                                 <ReviewForm
                                     onClose={() => setShowReviewForm(false)}
-                                    lockedRating={
-                                        user ? reviews.find((r) => r.users.id === user.id)?.rating : undefined
-                                    }
                                     initialTrack={{
                                         id: track.id,
                                         name: track.name,

@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { createReader as createClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 

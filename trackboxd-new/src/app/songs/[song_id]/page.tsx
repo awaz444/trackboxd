@@ -1,3 +1,5 @@
+import {createReader} from "@/lib/supabase/server"
+import {cookies} from "next/headers"
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { getTrackDetails } from '@/lib/spotify';
@@ -6,39 +8,18 @@ import SongDetailClient from './SongDetailClient';
 import { SongJsonLd } from '@/components/seo/JsonLd';
 import { SITE_URL } from '@/lib/site';
 
-// Public track pages are identical for every visitor, so serve them from the
-// ISR cache and refresh hourly. Keeps TTFB low for crawlers.
-export const revalidate = 86400; // 1 day; writes call revalidateItemPages()
+export const dynamic="force-dynamic"
+const trackCacheSeconds = 86400
 
 interface Props {
   params: { song_id: string };
 }
 
-// Prerender the tracks that already have activity — these are the pages worth
-// having warm in the cache when a crawler arrives. Every other track ID still
-// renders on demand and is then cached for `revalidate` seconds.
-export async function generateStaticParams() {
-  try {
-    const supabase = createPublicClient();
-    const { data } = await supabase
-      .from('spotify_items')
-      .select('id')
-      .eq('type', 'track')
-      .order('review_count', { ascending: false })
-      .limit(50);
-
-    return (data || []).map((t) => ({ song_id: t.id as string }));
-  } catch {
-    return [];
-  }
-}
-
-// generateMetadata and the page both need this; cache() runs it once per render.
 const getTrack = cache(loadTrack);
 
 async function loadTrack(song_id: string) {
   try {
-    const trackDetails = await getTrackDetails(song_id, { revalidate });
+    const trackDetails = await getTrackDetails(song_id, { revalidate:trackCacheSeconds });
     const supabase = createPublicClient();
 
     const { data: stats } = await supabase
@@ -65,7 +46,7 @@ async function loadTrack(song_id: string) {
 
 async function getReviews(song_id: string) {
   try {
-    const supabase = createPublicClient();
+    const supabase = createReader(cookies());
     const { data: reviews } = await supabase
       .from('reviews')
       .select(`
@@ -94,7 +75,7 @@ async function getReviews(song_id: string) {
 
 async function getAnnotations(song_id: string) {
   try {
-    const supabase = createPublicClient();
+    const supabase = createReader(cookies());
     const { data: annotations } = await supabase
       .from('annotations')
       .select(`

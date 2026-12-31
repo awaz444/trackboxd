@@ -1,0 +1,121 @@
+-- Run only on an empty disposable local PostgreSQL database.
+\set ON_ERROR_STOP on
+do $$begin
+ if current_database() not like 'trackboxd_test_%' or to_regclass('public.users') is not null
+ then raise exception 'Expected an empty trackboxd_test_* database'; end if;
+ if not exists(select from pg_roles where rolname='anon') then create role anon; end if;
+ if not exists(select from pg_roles where rolname='authenticated') then create role authenticated; end if;
+ if not exists(select from pg_roles where rolname='service_role') then create role service_role; end if;
+end $$;
+create table users(id text primary key,name text,image_url text,profile_private boolean default false);
+create table spotify_items(id text primary key,type text,name text,artist text,album text,cover_url text,review_count int,annotation_count int default 0,avg_rating numeric,last_updated timestamptz);
+create table reviews(id text primary key default gen_random_uuid()::text,user_id text references users,item_id text references spotify_items,rating numeric,text text,created_at timestamptz default now(),is_public boolean default true,like_count int default 0);
+create table annotations(id text primary key,user_id text references users,track_id text references spotify_items,"timestamp" numeric,text text,created_at timestamptz default now(),is_public boolean default true,like_count int default 0);
+create table activity(id text);
+create table likes(user_id text,target_type text,target_id text,created_at timestamptz default now(),unique(user_id,target_type,target_id));
+create table journal_items(review_id text,journal_id text,is_native_review bool,track_id text);
+create table journals(id text primary key,title text,is_public boolean,cover_url text);
+create table follows(follower_id text,following_id text,accepted bool);
+insert into users(id,name) values('u','Alice'),('v','Bob'),('w','Cat');
+insert into spotify_items(id,name,artist,type) values('s','First Listen','Test Artist','track');
+create table user_favorite_tracks(user_id text,track_id text,created_at timestamptz);
+insert into user_favorite_tracks values('u','s',now());
+create table user_profile_responses(id int);
+create table profile_prompts(id int);
+create table notifications(id text,source_id text,user_id text,created_at timestamptz,type text);
+create function reviews_enforce_thread() returns trigger language plpgsql as $$begin return new;end$$;
+create function refresh_test_stats() returns trigger language plpgsql security definer set search_path=public as $$
+begin perform public.recompute_item_stats(coalesce(new.item_id,old.item_id)); return null; end $$;
+create trigger reviews_refresh_stats_trg after insert or delete or update of rating,is_public on reviews
+for each row execute function refresh_test_stats();
+\ir ../migrations/202612300001_rating_history.sql
+\ir rating_history.sql
+\ir ../rollback/202612300001_rating_history.down.sql
+\ir ../migrations/202612300001_rating_history.sql
+\ir rating_history.sql
+\ir ../migrations/202612300002_conversations.sql
+\ir ../migrations/202612300003_feed.sql
+\ir ../migrations/202612300004_alerts.sql
+\ir ../migrations/202612300005_favourites.sql
+create schema auth;
+create function auth.uid() returns text language sql stable as $$select current_setting('app.actor',true)$$;
+create function public.can_view_user_content(text) returns boolean language sql stable security definer set search_path=public as $$select conversation.visible(auth.uid(),$1)$$;
+alter table journals add column user_id text;
+alter table users enable row level security;
+alter table reviews enable row level security;
+alter table annotations enable row level security;
+alter table likes enable row level security;
+create policy users_select on users for select using(true);
+create policy reader on reviews for select using(true);
+create policy reader on annotations for select using(true);
+grant usage on schema auth to authenticated,anon;
+grant select on users,reviews,annotations,journals,journal_items to authenticated,anon;
+\ir ../migrations/202612300006_visibility.sql
+\ir ../migrations/202612300007_post_writes.sql
+-- Simulate the older installation's permissive owner policies.
+create policy legacy_add on journal_items for insert with check (
+ exists(select from journals j where j.id=journal_id and j.user_id=auth.uid()));
+create policy legacy_edit on journal_items for update using (
+ exists(select from journals j where j.id=journal_id and j.user_id=auth.uid()));
+alter table users add email text,add username text,add created_at timestamptz,
+ add updated_at timestamptz,add last_login timestamptz,add spotify_url text,
+ add country text,add instagram_url text;
+\ir ../migrations/202612300008_privacy.sql
+do $$begin
+ assert not has_column_privilege('anon','users','email','select');
+ assert not has_column_privilege('authenticated','users','email','select');
+ assert has_column_privilege('anon','users','name','select');
+ assert not exists(select from pg_tables where schemaname='public' and not rowsecurity);
+end $$;
+\ir post_writes.sql
+\ir conversations.sql
+\ir feed.sql
+begin;
+insert into reviews(id,user_id,item_id,rating,text) values('a','u','s',3,'Hello');
+insert into annotations(id,user_id,track_id,text,"timestamp") values('b','u','s','Great bridge',10);
+do $$begin
+ assert social_favourites(null,'{"profile":"u"}')#>>'{track,0,id}'='s';
+ begin
+ perform social_favourites('v','{"profile":"u","kind":"artist","items":[]}');
+ assert false;
+ exception when raise_exception then assert sqlerrm='Invalid favourites'; end;
+ perform converse('v','{"op":"comment","id":"10000000-0000-0000-0000-000000000001","post":"annotation:b","text":"Agreed"}');
+ assert jsonb_array_length(social_alerts('u','{}'))=1;
+ perform social_alerts('u','{"op":"read","ids":["10000000-0000-0000-0000-000000000001"]}');
+ assert (social_alerts('u','{}')#>>'{0,is_read}')::boolean;
+ delete from annotations where id='b';
+ assert jsonb_array_length(social_alerts('u','{}'))=0;
+ assert not exists(select from conversation.comments);
+ update users set profile_private=true where id='u';
+ assert timeline('v','{"post":"review:a"}') is null;
+ insert into follows values('v','u',true);
+ assert timeline('v','{"post":"review:a"}') is not null;
+ perform converse('u','{"op":"block","other":"v"}');
+ assert not exists(select from follows);
+end $$;
+set local role authenticated;
+set local app.actor='v';
+do $$begin
+ assert not exists(select from public.reviews);
+ assert not exists(select from public.users where id='u');
+ assert not has_function_privilege('authenticated','public.timeline(text,jsonb)','execute');
+end $$;
+rollback;
+begin;
+insert into journals(id,title,user_id,is_public) values('j','Diary','u',true);
+insert into reviews(id,user_id,item_id,rating,text) values('native','u','s',4,'New'),('linked','u','s',2,'Older');
+insert into journal_items values('native','j',true),('linked','j',false);
+update journals set is_public=false where id='j';
+do $$begin
+ assert timeline('v','{"post":"review:native"}') is null;
+ assert timeline('v','{"post":"review:linked"}') is not null;
+ delete from journals where id='j';
+ assert not exists(select from reviews where id='native');
+ assert exists(select from reviews where id='linked');
+end $$;
+rollback;
+\ir ../rollback/202612300006_social.down.sql
+do $$begin
+ assert not has_function_privilege('service_role','public.timeline(text,jsonb)','execute');
+ assert (select count(*) from conversation.picks)=1;
+end $$;

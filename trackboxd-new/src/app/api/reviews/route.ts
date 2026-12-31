@@ -1,9 +1,10 @@
+import {createReader} from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { getRequestUser } from "@/lib/supabase/request-user";
 import { getContentAccess } from "@/lib/supabase/content-access";
-import { getAlbumDetails, getTrackDetails } from "@/lib/spotify";
+import { ensureMusic } from "@/lib/ensure-music";
 import { revalidateItemPages } from "@/lib/revalidate";
 
 export async function POST(req: NextRequest) {
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (reviewId) {
         try {
             const cookieStore = cookies();
-            const supabase = createClient(cookieStore);
+            const supabase = createReader(cookieStore);
 
             const { data: review, error } = await supabase
                 .from("reviews")
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
     if (userId && itemId) {
         try {
             const cookieStore = cookies();
-            const supabase = createClient(cookieStore);
+            const supabase = createReader(cookieStore);
 
             const viewer = await getRequestUser(req);
             const access = await getContentAccess(supabase, userId, viewer?.id);
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
             }
 
             const { data: review, error } = await query
-                .order("created_at", { ascending: false })
+                .order("rated_at", { ascending: false })
                 .limit(1)
                 .maybeSingle();
 
@@ -159,54 +160,7 @@ async function createReview(body: any, supabase: any, userId: string) {
     // const { data, error } = await supabase.rpc('begin');
 
     try {
-        // Ensure the spotify item exists with metadata
-        const { data: existingItem, error: fetchItemError } = await supabase
-            .from("spotify_items")
-            .select("id")
-            .eq("id", itemId)
-            .single();
-        if (fetchItemError && fetchItemError.code !== "PGRST116") {
-            throw fetchItemError;
-        }
-
-        if (!existingItem) {
-            if (itemType === "track") {
-                const track = await getTrackDetails(itemId);
-                const newItem = {
-                    id: track.id,
-                    type: "track",
-                    name: track.name,
-                    artist: track.artists?.map((a: any) => a.name).join(", "),
-                    album: track.album?.name,
-                    duration_ms: track.duration_ms,
-                    cover_url: track.album?.images?.[0]?.url ?? null,
-                    spotify_url: track.external_urls?.spotify,
-                };
-                const { error: insertTrackErr } = await supabase
-                    .from("spotify_items")
-                    .insert(newItem);
-                if (insertTrackErr) throw insertTrackErr;
-            } else if (itemType === "album") {
-                const album = await getAlbumDetails(itemId);
-                const newItem = {
-                    id: album.id,
-                    type: "album",
-                    name: album.name,
-                    artist: album.artists?.map((a: any) => a.name).join(", "),
-                    album: null,
-                    duration_ms: null,
-                    cover_url: album.images?.[0]?.url ?? null,
-                    spotify_url: album.external_urls?.spotify,
-                };
-                const { error: insertAlbumErr } = await supabase
-                    .from("spotify_items")
-                    .insert(newItem);
-                if (insertAlbumErr) throw insertAlbumErr;
-            } else {
-                // Should not happen due to earlier validation
-                throw new Error("Unsupported itemType for review");
-            }
-        }
+        await ensureMusic(itemId, itemType);
 
         // Create the review
         const { data: review, error: reviewError } = await supabase
@@ -221,12 +175,6 @@ async function createReview(body: any, supabase: any, userId: string) {
             .select()
             .single();
         if (reviewError) {
-            if (reviewError.message?.includes("REVIEW_LIMIT")) {
-                return NextResponse.json(
-                    { error: "You can write up to 5 reviews per track or album" },
-                    { status: 400 }
-                );
-            }
             if (reviewError.code === "23505") {
                 // await supabase.rpc('rollback'); // Removed
                 return NextResponse.json(
