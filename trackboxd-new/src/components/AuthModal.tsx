@@ -307,7 +307,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMode = 'l
       } else {
         onClose();
         setFormData({ email: '', password: '', confirmPassword: '', name: '' });
-        router.push('/activity');
+        router.push('/home');
         router.refresh();
       }
     } catch (error) {
