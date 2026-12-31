@@ -1,7 +1,13 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { Heart, Repeat2, MessageCircle, MoreHorizontal } from "lucide-react";
+import {
+  ChevronRight,
+  Heart,
+  Repeat2,
+  MessageCircle,
+  MoreHorizontal,
+} from "lucide-react";
 import { Post, PostData, address, DateStamp } from "./Post";
 import { social } from "./client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -41,6 +47,55 @@ type Action = (
   op: string,
   params?: Record<string, unknown>,
 ) => Promise<boolean>;
+function ReplyPreview({ post }: { post: Entry }) {
+  if (!post.comments) return null;
+  const href = address(post);
+  const row =
+    "group relative flex min-h-11 items-center gap-1.5 pl-6 text-[#6B6547] hover:text-[#514b31]";
+  const connector = (
+    <span
+      aria-hidden
+      className="absolute inset-y-0 left-0 w-4 text-[#514b31] opacity-25"
+    >
+      <span className="block h-1/2 rounded-bl-lg border-b border-l border-current" />
+      <span className="absolute inset-y-0 left-0 border-l border-current group-last:hidden" />
+    </span>
+  );
+
+  return (
+    <div className="ml-[21px] text-sm">
+      {post.preview.map((r) => (
+        <Link
+          key={r.id}
+          href={href + "#comment-" + r.id}
+          aria-label={`Open reply from ${r.name}: ${r.body}`}
+          className={row}
+        >
+          {connector}
+          <strong className="max-w-[40%] truncate text-[#514b31]">
+            {r.name}
+          </strong>
+          <span className="min-w-0 flex-1 truncate">{r.body}</span>
+          <ChevronRight
+            aria-hidden
+            size={15}
+            className="mr-3 shrink-0 opacity-60 group-hover:opacity-100"
+          />
+        </Link>
+      ))}
+      {post.comments > post.preview.length && (
+        <Link className={row + " font-semibold hover:underline"} href={href}>
+          {connector}
+          {post.comments === 1
+            ? "View reply"
+            : `View all ${post.comments} replies`}
+          <ChevronRight aria-hidden size={15} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export function AccountMenu({ id }: { id: string }) {
   const { user } = useAuth();
   const [note, setNote] = useState("");
@@ -165,7 +220,7 @@ function Branch({
     void run(op, { comment: row.id, text });
   };
   return (
-    <section className="relative py-1 [overflow-wrap:anywhere]">
+    <section className="relative py-1 [overflow-wrap:anywhere] [&:has(>:target)]:bg-[#514b31]/5">
       <div
         className="flex gap-2 items-center text-sm scroll-mt-24"
         id={"comment-" + row.id}
@@ -441,21 +496,7 @@ export default function Discussion({
           </>
         }
       >
-        {!full &&
-          p.preview.map((r) => (
-            <Link
-              href={href + "#comment-" + r.id}
-              key={r.id}
-              className="block text-sm my-1 truncate"
-            >
-              <b>{r.name}</b> {r.body}
-            </Link>
-          ))}
-        {!full && p.comments > 0 && (
-          <Link className="text-sm underline underline-offset-4" href={href}>
-            View conversation
-          </Link>
-        )}
+        {!full && <ReplyPreview post={p} />}
         {(full || quick) && (
           <div id={full ? "write" : undefined} className="scroll-mt-24">
             {user ? (
