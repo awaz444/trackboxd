@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
   ChevronRight,
   Heart,
   Repeat2,
@@ -47,8 +48,19 @@ type Action = (
   op: string,
   params?: Record<string, unknown>,
 ) => Promise<boolean>;
-function ReplyPreview({ post }: { post: Entry }) {
-  if (!post.comments) return null;
+function ReplyPreview({
+  post,
+  expanded,
+  loading,
+  toggle,
+}: {
+  post: Entry;
+  expanded: boolean;
+  loading: boolean;
+  toggle: () => void;
+}) {
+  if (!post.comments && !expanded) return null;
+  const remaining = post.comments - post.preview.length;
   const href = address(post);
   const row =
     "group relative flex min-h-11 items-center gap-1.5 pl-6 text-[#6B6547] hover:text-[#514b31]";
@@ -64,33 +76,48 @@ function ReplyPreview({ post }: { post: Entry }) {
 
   return (
     <div className="ml-[21px] text-sm">
-      {post.preview.map((r) => (
-        <Link
-          key={r.id}
-          href={href + "#comment-" + r.id}
-          aria-label={`Open reply from ${r.name}: ${r.body}`}
-          className={row}
+      {!expanded &&
+        post.preview.map((r) => (
+          <Link
+            key={r.id}
+            href={href + "#comment-" + r.id}
+            aria-label={`Open reply from ${r.name}: ${r.body}`}
+            className={row}
+          >
+            {connector}
+            <strong className="max-w-[40%] truncate text-[#514b31]">
+              {r.name}
+            </strong>
+            <span className="min-w-0 flex-1 truncate">{r.body}</span>
+            <ChevronRight
+              aria-hidden
+              size={15}
+              className="mr-3 shrink-0 opacity-60 group-hover:opacity-100"
+            />
+          </Link>
+        ))}
+      {(expanded || remaining > 0) && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          disabled={loading}
+          className={row + " font-semibold hover:underline"}
+          onClick={toggle}
         >
           {connector}
-          <strong className="max-w-[40%] truncate text-[#514b31]">
-            {r.name}
-          </strong>
-          <span className="min-w-0 flex-1 truncate">{r.body}</span>
-          <ChevronRight
+          {loading
+            ? "Loading replies…"
+            : expanded
+              ? "Show fewer replies"
+              : remaining === 1
+                ? "1 more reply"
+                : `${remaining} more replies`}
+          <ChevronDown
             aria-hidden
             size={15}
-            className="mr-3 shrink-0 opacity-60 group-hover:opacity-100"
+            className={expanded ? "rotate-180" : ""}
           />
-        </Link>
-      ))}
-      {post.comments > post.preview.length && (
-        <Link className={row + " font-semibold hover:underline"} href={href}>
-          {connector}
-          {post.comments === 1
-            ? "View reply"
-            : `View all ${post.comments} replies`}
-          <ChevronRight aria-hidden size={15} />
-        </Link>
+        </button>
       )}
     </div>
   );
@@ -329,6 +356,7 @@ export default function Discussion({
   const { user } = useAuth(),
     [p, set] = useState(entry),
     [thread, load] = useState<Thread>(),
+    [loadingReplies, setLoadingReplies] = useState(false),
     [quick, toggle] = useState(false),
     [note, tell] = useState(""),
     [more, setMore] = useState(false);
@@ -340,9 +368,10 @@ export default function Discussion({
   const read = useCallback(
     async (append = false) => {
       let rows: Reply[] = append ? pages.current?.comments || [] : [];
-      const hash = location.hash.startsWith("#comment-")
-        ? location.hash.slice(9)
-        : "";
+      const hash =
+        full && location.hash.startsWith("#comment-")
+          ? location.hash.slice(9)
+          : "";
       let page: Thread;
       do {
         const last = rows.at(-1);
@@ -360,16 +389,32 @@ export default function Discussion({
       load({ ...page, comments: rows });
       setMore(page.comments.length === 50);
     },
-    [post],
+    [post, full],
   );
+  async function toggleReplies() {
+    tell("");
+    if (thread) {
+      load(undefined);
+      setMore(false);
+      return;
+    }
+    setLoadingReplies(true);
+    try {
+      await read();
+    } catch {
+      tell("Couldn’t load replies. Tap the reply count to retry.");
+    } finally {
+      setLoadingReplies(false);
+    }
+  }
   useEffect(() => {
     if (full)
       read().catch(() => tell("Couldn’t load replies. Refresh to retry."));
   }, [full, post, read]);
   useEffect(() => {
-    if (thread && location.hash)
+    if (full && thread && location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, [thread]);
+  }, [full, thread]);
   const run: Action = async (op, args = {}) => {
     if (!user) {
       location.assign("/?auth=login");
@@ -390,7 +435,7 @@ export default function Discussion({
           set(next);
           onChange?.(next);
         }
-        if (full) await read();
+        if (full || pages.current) await read();
       } catch {
         tell("Saved. Refresh to see the latest changes.");
       }
@@ -410,6 +455,36 @@ export default function Discussion({
     rows.set("name:" + r.id, [r]);
   }
   const href = address(p);
+  const replies = (full || thread) && (
+    <div
+      className={
+        full
+          ? "border-t border-current/15 py-3"
+          : "ml-[21px] pl-4 border-l border-[#514b31]/25"
+      }
+    >
+      {!thread && !note && <p>Loading replies…</p>}
+      {thread?.comments.length === 0 && <p>No replies yet.</p>}
+      {thread &&
+        (rows.get("") || []).map((r) => (
+          <Branch
+            key={r.id}
+            rows={rows}
+            row={r}
+            depth={0}
+            run={run}
+            owner={thread.owner}
+          />
+        ))}
+      {more && (
+        <button
+          onClick={() => read(true).catch(() => tell("Try loading again"))}
+        >
+          More replies
+        </button>
+      )}
+    </div>
+  );
   return (
     <div className="text-[#514b31]">
       {entry.by && (
@@ -496,7 +571,17 @@ export default function Discussion({
           </>
         }
       >
-        {!full && <ReplyPreview post={p} />}
+        {!full && (
+          <>
+            <ReplyPreview
+              post={p}
+              expanded={!!thread}
+              loading={loadingReplies}
+              toggle={toggleReplies}
+            />
+            {replies}
+          </>
+        )}
         {(full || quick) && (
           <div id={full ? "write" : undefined} className="scroll-mt-24">
             {user ? (
@@ -522,30 +607,7 @@ export default function Discussion({
           {note}
         </p>
       )}
-      {full && (
-        <div className="border-t border-current/15 py-3">
-          {!thread && !note && <p>Loading replies…</p>}
-          {thread?.comments.length === 0 && <p>No replies yet.</p>}
-          {thread &&
-            (rows.get("") || []).map((r) => (
-              <Branch
-                key={r.id}
-                rows={rows}
-                row={r}
-                depth={0}
-                run={run}
-                owner={thread.owner}
-              />
-            ))}
-          {more && (
-            <button
-              onClick={() => read(true).catch(() => tell("Try loading again"))}
-            >
-              More replies
-            </button>
-          )}
-        </div>
-      )}
+      {full && replies}
     </div>
   );
 }
