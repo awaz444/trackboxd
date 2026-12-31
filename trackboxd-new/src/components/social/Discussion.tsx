@@ -3,7 +3,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
-  ChevronRight,
   Heart,
   Repeat2,
   MessageCircle,
@@ -61,7 +60,6 @@ function ReplyPreview({
 }) {
   if (!post.comments && !expanded) return null;
   const remaining = post.comments - post.preview.length;
-  const href = address(post);
   const row =
     "group relative flex min-h-11 items-center gap-1.5 pl-6 text-[#6B6547] hover:text-[#514b31]";
   const connector = (
@@ -78,25 +76,28 @@ function ReplyPreview({
     <div className="ml-[21px] text-sm">
       {!expanded &&
         post.preview.map((r) => (
-          <Link
+          <button
             key={r.id}
-            href={href + "#comment-" + r.id}
-            aria-label={`Open reply from ${r.name}: ${r.body}`}
-            className={row}
+            type="button"
+            aria-expanded={false}
+            aria-label={`Expand thread for ${r.name}: ${r.body}`}
+            disabled={loading}
+            onClick={toggle}
+            className={row + " w-full text-left"}
           >
             {connector}
             <strong className="max-w-[40%] truncate text-[#514b31]">
               {r.name}
             </strong>
             <span className="min-w-0 flex-1 truncate">{r.body}</span>
-            <ChevronRight
+            <ChevronDown
               aria-hidden
               size={15}
               className="mr-3 shrink-0 opacity-60 group-hover:opacity-100"
             />
-          </Link>
+          </button>
         ))}
-      {(expanded || remaining > 0) && (
+      {(expanded || remaining > 0 || loading) && (
         <button
           type="button"
           aria-expanded={expanded}
@@ -402,7 +403,7 @@ export default function Discussion({
     try {
       await read();
     } catch {
-      tell("Couldn’t load replies. Tap the reply count to retry.");
+      tell("Couldn’t load replies. Tap again to retry.");
     } finally {
       setLoadingReplies(false);
     }
