@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { getRequestUser } from "@/lib/supabase/request-user";
 import { getContentAccess } from "@/lib/supabase/content-access";
-import { getTrackDetails } from "@/lib/spotify";
+import { ensureMusic } from "@/lib/ensure-music";
 import { revalidateItemPages } from "@/lib/revalidate";
 
 export async function POST(req: NextRequest) {
@@ -165,36 +165,7 @@ async function createAnnotation(body: any, supabase: any, userId: string) {
     }
 
     try {
-        // Start transaction - Removed
-        // await supabase.rpc('begin');
-
-        // Ensure the track exists in spotify_items with metadata
-        const { data: existingItem, error: fetchError } = await supabase
-            .from("spotify_items")
-            .select("id")
-            .eq("id", trackId)
-            .single();
-        if (fetchError && fetchError.code !== 'PGRST116') {
-            throw fetchError;
-        }
-
-        if (!existingItem) {
-            const track = await getTrackDetails(trackId);
-            const newItem = {
-                id: track.id,
-                type: 'track',
-                name: track.name,
-                artist: track.artists?.map((a: any) => a.name).join(', '),
-                album: track.album?.name,
-                duration_ms: track.duration_ms,
-                cover_url: track.album?.images?.[0]?.url ?? null,
-                spotify_url: track.external_urls?.spotify,
-            };
-            const { error: insertError } = await supabase
-                .from('spotify_items')
-                .insert(newItem);
-            if (insertError) throw insertError;
-        }
+        await ensureMusic(trackId, "track");
 
         // Create annotation
         const { data: annotation, error: annotationError } = await supabase
@@ -210,7 +181,7 @@ async function createAnnotation(body: any, supabase: any, userId: string) {
             .single();
         if (annotationError) throw annotationError;
 
-        // Record activity within the same transaction
+        // Record activity
         const { error: activityError } = await supabase
             .from("activity")
             .insert({
@@ -221,20 +192,10 @@ async function createAnnotation(body: any, supabase: any, userId: string) {
             });
         if (activityError) throw activityError;
 
-        // Commit transaction - Removed
-        // await supabase.rpc('commit');
-
-        // Update annotation count using app logic
-        await updateAnnotationCount(supabase, trackId);
-
-        // RPC to increment annotation count (outside transaction) - Removed
-        // await supabase.rpc("increment_annotation_count", { item_id: trackId });
-
         revalidateItemPages(trackId, [`/annotations/${annotation.id}`]);
 
         return NextResponse.json(annotation, { status: 201 });
     } catch (error) {
-        // await supabase.rpc('rollback'); // Removed
         console.error("Annotation creation error:", error);
         return NextResponse.json(
             { error: "Internal server error" },
@@ -365,39 +326,7 @@ async function deleteAnnotation(body: any, supabase: any, userId: string) {
         .eq("id", annotationId);
     if (deleteError) throw deleteError;
 
-    // Update annotation count using app logic
-    await updateAnnotationCount(supabase, existingAnnotation.track_id);
-    
-    // RPC to decrement annotation count - Removed
-    // await supabase.rpc("decrement_annotation_count", {
-    //    item_id: existingAnnotation.track_id,
-    // });
-
     revalidateItemPages(existingAnnotation.track_id, [`/annotations/${annotationId}`]);
 
     return NextResponse.json({ success: true });
-}
-
-async function updateAnnotationCount(supabase: any, trackId: string) {
-    const { count, error } = await supabase
-        .from("annotations")
-        .select("*", { count: 'exact', head: true })
-        .eq("track_id", trackId);
-
-    if (error) {
-        console.error("Error fetching annotation count:", error);
-        return;
-    }
-
-    const { error: updateError } = await supabase
-        .from("spotify_items")
-        .update({
-            annotation_count: count,
-            last_updated: new Date().toISOString()
-        })
-        .eq("id", trackId);
-
-    if (updateError) {
-        console.error("Error updating annotation count:", updateError);
-    }
 }

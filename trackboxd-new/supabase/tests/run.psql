@@ -8,11 +8,11 @@ do $$begin
  if not exists(select from pg_roles where rolname='service_role') then create role service_role; end if;
 end $$;
 create table users(id text primary key,name text,image_url text,profile_private boolean default false);
-create table spotify_items(id text primary key,type text,name text,artist text,album text,cover_url text,review_count int,avg_rating numeric,last_updated timestamptz);
+create table spotify_items(id text primary key,type text,name text,artist text,album text,cover_url text,review_count int,annotation_count int default 0,avg_rating numeric,last_updated timestamptz);
 create table reviews(id text primary key default gen_random_uuid()::text,user_id text references users,item_id text references spotify_items,rating numeric,text text,created_at timestamptz default now(),is_public boolean default true,like_count int default 0);
 create table annotations(id text primary key,user_id text references users,track_id text references spotify_items,"timestamp" numeric,text text,created_at timestamptz default now(),is_public boolean default true,like_count int default 0);
 create table likes(user_id text,target_type text,target_id text,created_at timestamptz default now(),unique(user_id,target_type,target_id));
-create table journal_items(review_id text,journal_id text,is_native_review bool);
+create table journal_items(review_id text,journal_id text,is_native_review bool,track_id text);
 create table journals(id text primary key,title text,is_public boolean,cover_url text);
 create table follows(follower_id text,following_id text,accepted bool);
 insert into users(id,name) values('u','Alice'),('v','Bob'),('w','Cat');
@@ -23,7 +23,7 @@ create table user_profile_responses(id int);
 create table profile_prompts(id int);
 create table notifications(id text,source_id text,user_id text,created_at timestamptz,type text);
 create function reviews_enforce_thread() returns trigger language plpgsql as $$begin return new;end$$;
-create function refresh_test_stats() returns trigger language plpgsql as $$
+create function refresh_test_stats() returns trigger language plpgsql security definer set search_path=public as $$
 begin perform public.recompute_item_stats(coalesce(new.item_id,old.item_id)); return null; end $$;
 create trigger reviews_refresh_stats_trg after insert or delete or update of rating,is_public on reviews
 for each row execute function refresh_test_stats();
@@ -38,7 +38,7 @@ for each row execute function refresh_test_stats();
 \ir ../migrations/202612300005_favourites.sql
 create schema auth;
 create function auth.uid() returns text language sql stable as $$select current_setting('app.actor',true)$$;
-create function public.can_view_user_content(text) returns boolean language sql stable as $$select conversation.visible(auth.uid(),$1)$$;
+create function public.can_view_user_content(text) returns boolean language sql stable security definer set search_path=public as $$select conversation.visible(auth.uid(),$1)$$;
 alter table journals add column user_id text;
 alter table users enable row level security;
 alter table reviews enable row level security;
@@ -50,6 +50,8 @@ create policy reader on annotations for select using(true);
 grant usage on schema auth to authenticated,anon;
 grant select on users,reviews,annotations,journals,journal_items to authenticated,anon;
 \ir ../migrations/202612300006_visibility.sql
+\ir ../migrations/202612300007_post_writes.sql
+\ir post_writes.sql
 \ir conversations.sql
 \ir feed.sql
 begin;

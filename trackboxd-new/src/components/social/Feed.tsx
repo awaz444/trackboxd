@@ -69,6 +69,8 @@ function Journal({ items }: { items: Entry[] }) {
     </section>
   );
 }
+// Only the first mount after a browser reload should discard its snapshot.
+let initialMount = true;
 export function Feed({
   tab,
   profile,
@@ -156,7 +158,12 @@ export function Feed({
   );
   useEffect(() => {
     alive.current = true;
-    read(false, true);
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    const reload = initialMount && navigation?.type === "reload";
+    initialMount = false;
+    read(false, !reload);
     const save = () => {
       if (loaded.current && pendingScroll.current === null)
         sessionStorage.setItem(
@@ -207,6 +214,7 @@ export function Feed({
     if (sessionStorage.getItem(key) && list.length <= 20) check();
     const timer = setInterval(check, 90000);
     window.addEventListener("focus", check);
+    window.addEventListener("trackboxd:published", check);
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && more) read(true);
@@ -217,6 +225,7 @@ export function Feed({
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", check);
+      window.removeEventListener("trackboxd:published", check);
       observer.disconnect();
     };
   }, [list, more, error, loading, fetchPage, read, key]);

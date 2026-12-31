@@ -284,6 +284,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
 
             const reviewData = await response.json();
             if (!initialReview) {
+                window.dispatchEvent(new Event("trackboxd:published"));
                 track('review_created', { item_type: selectedItem?.type, source: 'log_form' });
             }
 
@@ -408,7 +409,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
                             </div>
                         ) : searchQuery ? (
                             <div className="text-center py-4 text-[#6B6547]">
-                                No results found for "{searchQuery}"
+                                No results found for “{searchQuery}”
                             </div>
                         ) : (
                             // Show trending tracks when no search query

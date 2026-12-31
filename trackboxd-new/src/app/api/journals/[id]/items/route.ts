@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { getRequestUser } from "@/lib/supabase/request-user";
-import { getTrackDetails } from "@/lib/spotify";
+import { ensureMusic } from "@/lib/ensure-music";
 
 // Identity comes from the Bearer token or session cookie, never from a
 // client-sent userId.
@@ -40,29 +40,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         return NextResponse.json({ error: "Cannot add tracks to a Spotify-imported journal" }, { status: 400 });
     }
 
-    // Ensure track exists in spotify_items
-    const { data: existingTrack } = await supabase
-        .from("spotify_items")
-        .select("id")
-        .eq("id", trackId)
-        .single();
-
-    if (!existingTrack) {
-        try {
-            const track = await getTrackDetails(trackId);
-            await supabase.from("spotify_items").insert({
-                id: track.id,
-                type: "track",
-                name: track.name,
-                artist: track.artists?.map((a: any) => a.name).join(", "),
-                album: track.album?.name ?? null,
-                duration_ms: track.duration_ms,
-                cover_url: track.album?.images?.[0]?.url ?? null,
-                spotify_url: track.external_urls?.spotify ?? null,
-            });
-        } catch (e) {
-            return NextResponse.json({ error: "Track not found on Spotify" }, { status: 404 });
-        }
+    try {
+        await ensureMusic(trackId, "track");
+    } catch {
+        return NextResponse.json({ error: "Track unavailable" }, { status: 422 });
     }
 
     // Get current max sort_order
