@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Eye, EyeOff, User, Mail, Lock } from 'lucide-react';
 import { createClient } from "@/lib/supabase/client";
-import { findUserByNameOrEmail } from "@/lib/auth-utils";
 import { useRouter } from "next/navigation";
 import { identify, track } from "@/lib/analytics";
 import { pendingClass } from "@/components/ui/skeleton";
@@ -228,25 +227,6 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMode = 'l
         identify(data.user.id);
         track('signup_completed', { method: 'email' });
 
-        // The trigger should automatically create the user in public.users table
-        // But let's also manually insert to ensure it works
-        const { error: insertError } = await supabase
-          .from('users')
-          .insert({
-            id: data.user.id,
-            email,
-            name,
-            image_url: null,
-            spotify_url: null,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          });
-
-        if (insertError) {
-          console.error('Error creating user profile:', insertError);
-          // Don't fail the signup if the insert fails, the trigger might have already created it
-        }
-
         if (data.session) {
           // Email confirmation is off: the person is already signed in.
           onClose();
@@ -282,11 +262,19 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMode = 'l
     setErrors({});
 
     try {
-      // Support login with username or email
-      const email = await findUserByNameOrEmail(formData.email);
-
-      if (!email) {
-        setErrors({ general: 'No account found with this username or email. Please check your credentials or sign up for a new account.' });
+      const email = formData.email.trim();
+      if (!email.includes('@')) {
+        const response = await fetch('/api/auth/username', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: email, password: formData.password }),
+        });
+        if (!response.ok) {
+          setErrors({ general: 'Incorrect username or password. Please check your credentials and try again.' });
+          return;
+        }
+        // Reinitialize the browser auth client from the server-set cookies.
+        window.location.assign('/home');
         return;
       }
 

@@ -66,5 +66,13 @@ export const config = {
       source: "/((?:api/(?!share/)|my-likes|profile/|journals/).*)",
       has: [{ type: "cookie", key: "sb-qufdjlaxzyarnrsiimfw-auth-token.0" }],
     },
+    {
+      source: "/((?:api/(?!share/)|my-likes|profile/|journals/).*)",
+      has: [{ type: "cookie", key: "sb-pxidnvdayhalvcwkfwep-auth-token" }],
+    },
+    {
+      source: "/((?:api/(?!share/)|my-likes|profile/|journals/).*)",
+      has: [{ type: "cookie", key: "sb-pxidnvdayhalvcwkfwep-auth-token.0" }],
+    },
   ],
 };

@@ -1,6 +1,12 @@
 # Social feed database handoff
 
-The app needs the seven 20261230 migrations in filename order and a server-only Supabase service role key. Set TRACKBOXD_MODERATOR_IDS to a comma-separated list of trusted user IDs for /moderation. With no IDs configured the queue denies access. No client-supplied actor, username or administrator flag grants access.
+The app needs the 20261127120000 RLS migration followed by the eight 20261230 migrations in filename order and a server-only Supabase service role key. Set TRACKBOXD_MODERATOR_IDS to a comma-separated list of trusted user IDs for /moderation. With no IDs configured the queue denies access. No client-supplied actor, username or administrator flag grants access.
+
+## Privacy and login
+
+Migration 008 requires the November policies. It restricts journal links even when legacy permissive policies are present. Browser roles can read named profile columns only. Use the signed-in Supabase identity for the member’s email. Username login resolves the address on the server and returns session cookies only after password verification.
+
+Coordinate the client rollout with these permissions. Older clients that query email or select every column on users will fail. Keep the restrictions during rollback and retain a compatible login handler. Verify branch-specific Preview variables against staging before sending test traffic.
 
 ## Preflight
 

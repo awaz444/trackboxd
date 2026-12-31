@@ -14,6 +14,11 @@ begin
  insert into journal_items values('mine','j',false,'s') returning review_id into saved;
  assert saved='mine';
  begin
+   insert into journal_items values('foreign','j',false,'s');
+   raise exception 'Attached another author''s review on insert';
+ exception when insufficient_privilege then null;
+ end;
+ begin
    update journal_items set review_id='foreign' where journal_id='j';
    raise exception 'Attached another author''s review';
  exception when insufficient_privilege then null;

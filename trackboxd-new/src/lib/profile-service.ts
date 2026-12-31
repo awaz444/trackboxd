@@ -161,7 +161,7 @@ export async function getProfileByUsername(username: string, currentUserId: stri
     // Get user by name
     const { data: user, error: userError } = await supabase
       .from("users")
-      .select("*")
+      .select("id,name,username,image_url,profile_private,created_at,country,spotify_url,instagram_url")
       .eq("name", username)
       .single();
 
