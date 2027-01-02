@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -346,7 +347,7 @@ export default function EditProfilePage({ params }: ProfilePageProps) {
                         Profile Not Found
                     </h1>
                     <p className="text-[#A0A0A0]">
-                        The profile you're looking for doesn't exist.
+                        The profile you&apos;re looking for doesn&apos;t exist.
                     </p>
                 </div>
                 <Footer variant="light" />
@@ -483,12 +484,12 @@ export default function EditProfilePage({ params }: ProfilePageProps) {
                                                     in the top right
                                                 </li>
                                                 <li>
-                                                    Select "Profile" from the
+                                                    Select &quot;Profile&quot; from the
                                                     menu
                                                 </li>
                                                 <li>
                                                     Copy the URL from your
-                                                    browser's address bar
+                                                    browser&apos;s address bar
                                                 </li>
                                                 <li>
                                                     It should look like:{" "}
@@ -570,6 +571,10 @@ export default function EditProfilePage({ params }: ProfilePageProps) {
                         </div>
                     </div>
                 </div>
+
+                <Link href="/settings" className="block py-4 font-medium underline underline-offset-4 text-[#5C5537]">
+                    Account settings · Change password or delete account
+                </Link>
 
                 {/* Favorite Tracks - Read Only */}
                 <Favourites profile={user.id} own /><BlockedAccounts/>
