@@ -297,6 +297,7 @@ const Header: React.FC<HeaderProps> = ({ }) => {
             ? [{ label: "Admin: Emails", href: "/admin/emails", icon: Mail, link: true }]
             : []),
         { type: "divider" },
+        { label: "Account settings", href: "/settings", icon: Settings, link: true },
         { label: "Logout", onClick: handleLogout, icon: LogOut },
     ];
 
