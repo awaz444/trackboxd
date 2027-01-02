@@ -38,7 +38,22 @@ export async function middleware(request: NextRequest) {
 
   // Refreshes the access token from the refresh token cookie when it expires.
   // Must use getUser(), not getSession() — getUser() validates server-side.
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  // Recovery links need their signed-in session to set a new password.
+  if (
+    user &&
+    request.nextUrl.pathname === "/" &&
+    request.nextUrl.searchParams.get("auth") !== "update-password"
+  ) {
+    const redirect = NextResponse.redirect(new URL("/home", request.url));
+    redirect.headers.set("Cache-Control", "private, no-store");
+    // Keep any rotated session cookies on the redirect itself.
+    for (const cookie of supabaseResponse.cookies.getAll()) {
+      redirect.cookies.set(cookie);
+    }
+    return redirect;
+  }
 
   return supabaseResponse;
 }
@@ -51,13 +66,29 @@ export async function middleware(request: NextRequest) {
 //   and splits it into .0/.1 chunks when large, so both names are listed.
 //   UPDATE THE REF HERE if the app moves to another Supabase project, or
 //   sessions will stop refreshing on the server.
-// - an API route (except the /api/share/ preview images), or one of the pages
+// - the landing page (to redirect returning members), an API route (except the /api/share/ preview images), or one of the pages
 //   that call getServerUser() while rendering: /my-likes, /profile/*,
 //   /journals/*. Every other page is static or reads the user in the browser,
 //   where the Supabase browser client refreshes the token itself.
 // Matcher values must be literals: Next.js reads them at build time.
 export const config = {
   matcher: [
+    {
+      source: "/",
+      has: [{ type: "cookie", key: "sb-qufdjlaxzyarnrsiimfw-auth-token" }],
+    },
+    {
+      source: "/",
+      has: [{ type: "cookie", key: "sb-qufdjlaxzyarnrsiimfw-auth-token.0" }],
+    },
+    {
+      source: "/",
+      has: [{ type: "cookie", key: "sb-pxidnvdayhalvcwkfwep-auth-token" }],
+    },
+    {
+      source: "/",
+      has: [{ type: "cookie", key: "sb-pxidnvdayhalvcwkfwep-auth-token.0" }],
+    },
     {
       source: "/((?:api/(?!share/)|my-likes|profile/|journals/).*)",
       has: [{ type: "cookie", key: "sb-qufdjlaxzyarnrsiimfw-auth-token" }],

@@ -30,17 +30,22 @@ const AuthParamWatcher = ({
   return null;
 };
 
-const LandingPage = ({ children }: { children?: React.ReactNode }) => {
+const LandingPage = ({ children, recoveringPassword }: {
+  children?: React.ReactNode;
+  recoveringPassword: boolean;
+}) => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const router = useRouter();
   const { user, loading } = useAuth();
 
+  const redirectHome = !loading && !!user && !recoveringPassword;
+
   useEffect(() => {
-    if (!loading && user) {
+    if (redirectHome) {
       router.replace('/home');
     }
-  }, [user, loading, router]);
+  }, [redirectHome, router]);
 
   const handleAuthParam = React.useCallback((mode: AuthMode) => {
     setAuthMode(mode);
@@ -49,7 +54,7 @@ const LandingPage = ({ children }: { children?: React.ReactNode }) => {
 
   // Only hide once the auth check has actually resolved. `loading` is true during
   // server rendering, so gating on it here would blank the page for crawlers.
-  if (!loading && user) return null;
+  if (redirectHome) return null;
 
   return (
     <div className="min-h-screen bg-[#FFFBEb] flex flex-col relative">
@@ -143,7 +148,7 @@ const LandingPage = ({ children }: { children?: React.ReactNode }) => {
           <article className="text-center space-y-2">
             <h2 className="text-sm font-bold text-[#5C5537] uppercase tracking-wide">Social Discovery</h2>
             <p className="text-xs text-[#6B6547] leading-relaxed">
-              Follow friends and tastemakers. See what they're listening to, liking, and reviewing in real-time. Discover your next obsession through your community.
+              Follow friends and tastemakers. See what they&apos;re listening to, liking, and reviewing in real-time. Discover your next obsession through your community.
             </p>
           </article>
         </section>
