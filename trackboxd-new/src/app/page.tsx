@@ -4,9 +4,9 @@ import GlobalActivity from "@/components/landing/GlobalActivity";
 export const dynamic = "force-dynamic";
 
 
-export default function Page() {
+export default function Page({ searchParams }: { searchParams: { auth?: string } }) {
   return (
-    <LandingPage>
+    <LandingPage recoveringPassword={searchParams.auth === "update-password"}>
       <GlobalActivity />
     </LandingPage>
   );

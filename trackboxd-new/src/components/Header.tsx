@@ -58,7 +58,7 @@ interface SearchResults {
 
 const Header: React.FC<HeaderProps> = ({ }) => {
     const router = useRouter();
-    const { user: authUser, signOut } = useAuth();
+    const { user: authUser, loading: authLoading, signOut } = useAuth();
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isSearchExpanded, setIsSearchExpanded] = useState(false);
@@ -259,9 +259,7 @@ const Header: React.FC<HeaderProps> = ({ }) => {
         }
     };
 
-    // /home and /activity are personal feeds that need an account. Logged-out
-    // visitors used to get them in the nav and land on a sign-in wall, so they
-    // only see the pages they can actually browse.
+    // A pending session is distinct from a signed-out visitor.
     const navItems = authUser
         ? [
               { label: "Home", href: "/home" },
@@ -408,9 +406,9 @@ const Header: React.FC<HeaderProps> = ({ }) => {
                     </div>
 
                     {/* Middle - Navigation (desktop) */}
-                    <nav className="hidden md:flex items-center gap-1">
+                    <nav className={authLoading ? "hidden" : "hidden md:flex items-center gap-1"}>
                         {navItems.map((item) => (
-                            <a
+                            <Link
                                 key={item.label}
                                 href={item.href}
                                 className={`px-4 py-2 rounded-lg text-sm transition-colors duration-200 text-[#5C5537] hover:bg-[#5C5537]/5 ${pathname === item.href
@@ -418,7 +416,7 @@ const Header: React.FC<HeaderProps> = ({ }) => {
                                     : "font-medium"
                                     }`}>
                                 {item.label}
-                            </a>
+                            </Link>
                         ))}
                         <div className="relative ml-2">
                             <div className="relative" ref={searchContainerRef}>
@@ -574,7 +572,7 @@ const Header: React.FC<HeaderProps> = ({ }) => {
 
                     {/* Right - Actions Section (desktop) */}
                     <div className="flex items-center gap-4">
-                        {!authUser ? (
+                        {authLoading ? null : !authUser ? (
                             <button
                                 onClick={() => setIsAuthModalOpen(true)}
                                 className="hidden md:flex items-center gap-1.5 bg-[#5C5537] text-[#FFFBEb] py-2 px-6 rounded-lg transition-all duration-200 ease-in-out transform hover:bg-[#5C5537]/90 shadow-sm font-medium"
